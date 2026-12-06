@@ -76,12 +76,13 @@
       box-shadow: var(--sombra);
       margin-bottom: 18px;
       border: 1px solid var(--borde);
-      overflow: hidden;
+      overflow: visible;
     }
     .card-header {
       background: linear-gradient(90deg, var(--azul), var(--azul-mid));
       color: #fff;
       padding: 11px 20px;
+      border-radius: 11px 11px 0 0;
       font-size: 11px;
       font-weight: 600;
       text-transform: uppercase;
@@ -287,8 +288,16 @@
 
     .autocomplete-list {
       display: none; position: absolute; z-index: 999; background: #fff;
-      border: 1px solid #ccc; border-radius: 6px; width: 100%; max-height: 200px; overflow-y: auto;
-      box-shadow: 0 4px 12px rgba(0,0,0,.15); top: 100%; left: 0;
+      border: 1.5px solid var(--azul); border-radius: 8px; width: 100%; max-height: 220px; overflow-y: auto;
+      box-shadow: 0 8px 24px rgba(0,48,135,.18); top: calc(100% + 2px); left: 0; text-align: left;
+    }
+    .autocomplete-item {
+      padding: 9px 14px; cursor: pointer; font-size: 13px; color: var(--gris-oscuro);
+      border-bottom: 1px solid #f0f2f8; transition: background .12s, color .12s;
+    }
+    .autocomplete-item:last-child { border-bottom: none; }
+    .autocomplete-item:hover, .autocomplete-item.active {
+      background: #eef3ff; color: var(--azul); font-weight: 600;
     }
 
     .actions { display: flex; gap: 12px; justify-content: center; margin-top: 26px; flex-wrap: wrap; }
@@ -389,11 +398,8 @@
 
         <div class="span2" style="position:relative;">
           <div class="field-label">Nombre del Tutor <span class="req">*</span></div>
-          <input type="text" id="nombreTutor" placeholder="Escriba para buscar..." autocomplete="off"
-            style="text-transform:uppercase"
-            oninput="this.value=this.value.toUpperCase(); document.getElementById('firmaTutor').value = this.value; filtrarDocentes(this.value,'listaDocentes')"
-            onfocus="filtrarDocentes(this.value,'listaDocentes')"
-            onblur="setTimeout(()=>document.getElementById('listaDocentes').style.display='none',200)">
+          <input type="text" id="nombreTutor" placeholder="Escriba las primeras letras para buscar..." autocomplete="off"
+            style="text-transform:uppercase">
           <div id="listaDocentes" class="autocomplete-list"></div>
         </div>
 
@@ -563,32 +569,23 @@
       <div class="firmas-grid">
         <div class="firma-box" style="position:relative;">
           <div class="field-label" style="text-align:center; margin-bottom:4px;">Nombre del Tutor</div>
-          <input type="text" id="firmaTutor" placeholder="Nombre completo" autocomplete="off"
-            style="text-align:center; font-size:12px; text-transform:uppercase;"
-            oninput="this.value=this.value.toUpperCase(); filtrarDocentes(this.value,'listaFirmaTutor')"
-            onfocus="filtrarDocentes(this.value,'listaFirmaTutor')"
-            onblur="setTimeout(()=>document.getElementById('listaFirmaTutor').style.display='none',200)">
-          <div id="listaFirmaTutor" class="autocomplete-list" style="bottom:100%; top:auto; margin-bottom:4px;"></div>
+          <input type="text" id="firmaTutor" placeholder="Escriba las primeras letras..." autocomplete="off"
+            style="text-align:center; font-size:12px; text-transform:uppercase;">
+          <div id="listaFirmaTutor" class="autocomplete-list" style="bottom:calc(100% + 4px); top:auto;"></div>
           <div class="firma-label">Firma del Tutor</div>
         </div>
         <div class="firma-box" style="position:relative;">
           <div class="field-label" style="text-align:center; margin-bottom:4px;">Coordinador de Tutoría</div>
-          <input type="text" id="firmaCoord" placeholder="Nombre completo" autocomplete="off"
-            style="text-align:center; font-size:12px; text-transform:uppercase;"
-            oninput="this.value=this.value.toUpperCase(); filtrarDocentes(this.value,'listaFirmaCoord')"
-            onfocus="filtrarDocentes(this.value,'listaFirmaCoord')"
-            onblur="setTimeout(()=>document.getElementById('listaFirmaCoord').style.display='none',200)">
-          <div id="listaFirmaCoord" class="autocomplete-list" style="bottom:100%; top:auto; margin-bottom:4px;"></div>
+          <input type="text" id="firmaCoord" placeholder="Escriba las primeras letras..." autocomplete="off"
+            style="text-align:center; font-size:12px; text-transform:uppercase;">
+          <div id="listaFirmaCoord" class="autocomplete-list" style="bottom:calc(100% + 4px); top:auto;"></div>
           <div class="firma-label">Nombre y Firma del Coordinador</div>
         </div>
         <div class="firma-box" style="position:relative;">
           <div class="field-label" style="text-align:center; margin-bottom:4px;">Jefe de Departamento</div>
-          <input type="text" id="firmaJefe" placeholder="Nombre completo" autocomplete="off"
-            style="text-align:center; font-size:12px; text-transform:uppercase;"
-            oninput="this.value=this.value.toUpperCase(); filtrarDocentes(this.value,'listaFirmaJefe')"
-            onfocus="filtrarDocentes(this.value,'listaFirmaJefe')"
-            onblur="setTimeout(()=>document.getElementById('listaFirmaJefe').style.display='none',200)">
-          <div id="listaFirmaJefe" class="autocomplete-list" style="bottom:100%; top:auto; margin-bottom:4px;"></div>
+          <input type="text" id="firmaJefe" placeholder="Escriba las primeras letras..." autocomplete="off"
+            style="text-align:center; font-size:12px; text-transform:uppercase;">
+          <div id="listaFirmaJefe" class="autocomplete-list" style="bottom:calc(100% + 4px); top:auto;"></div>
           <div class="firma-label">Nombre y Firma del Jefe de Depto.</div>
         </div>
       </div>
@@ -651,12 +648,14 @@
 
     <div style="text-align:center; font-size:11px; color:#888; margin:6px 0;">— o busque por datos —</div>
 
-    <div class="field-label">Nombre del Tutor</div>
-    <input type="text" id="buscarTutor" placeholder="Nombre completo"
-           style="width:100%; padding:8px 12px; border:1.5px solid var(--borde);
-                  border-radius:7px; font-size:13px; margin-bottom:10px; text-transform:uppercase"
-           oninput="this.value=this.value.toUpperCase()"
-           onkeydown="if(event.key === 'Enter') ejecutarBusqueda()">
+    <div style="position:relative; margin-bottom:10px;">
+      <div class="field-label">Nombre del Tutor</div>
+      <input type="text" id="buscarTutor" placeholder="Escriba las primeras letras..." autocomplete="off"
+             style="width:100%; padding:8px 12px; border:1.5px solid var(--borde);
+                    border-radius:7px; font-size:13px; text-transform:uppercase"
+             onkeydown="if(event.key === 'Enter' && document.getElementById('listaBuscarTutor').style.display !== 'block') ejecutarBusqueda()">
+      <div id="listaBuscarTutor" class="autocomplete-list"></div>
+    </div>
 
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
       <div>
@@ -716,10 +715,12 @@
 
 <!-- ════════════════ SCRIPT ════════════════ -->
 <script>
-    const API_URL = 'https://script.google.com/macros/s/AKfycbxps_2Byv8u2wwZZz9xP4WnvAGdoEOuHimFii8XOj9LxgxJrOJ1fVZ5oZlMzMt3-UjDDg/exec'; 
+    const API_URL = 'https://script.google.com/macros/s/AKfycbxps_2Byv8u2wwZZz9xP4WnvAGdoEOuHimFii8XOj9LxgxJrOJ1fVZ5oZlMzMt3-UjDDg/exec';
+    const DOCENTES_URL = 'https://script.google.com/macros/s/AKfycby22ByKpgGBf5Xqx1Fe31U3PATQVdYT-CCmjjXMOmpFeFbM0piOscSl1fNeO5BYI7pM/exec';
   
-  let uidCounter   = 0;
-  let _docentes    = [];
+  let uidCounter       = 0;
+  let _docentes        = [];
+  let _docentesLoading = true;
 
   document.addEventListener('DOMContentLoaded', () => {
     initListas();
@@ -736,44 +737,174 @@
       <option value="AGO-DIC ${anio}">AGO-DIC ${anio}</option>
     `;
 
-    cargarDocentesJSONP();
+    initAutocompletes();
+    cargarDocentes();
     actualizarTotales();
   });
 
-  function cargarDocentesJSONP() {
+  function _notificarDocentesCargados() {
+    _docentesLoading = false;
+    const active = document.activeElement;
+    if (active && ['nombreTutor', 'firmaTutor', 'firmaCoord', 'firmaJefe', 'buscarTutor'].includes(active.id)) {
+      active.dispatchEvent(new Event('focus'));
+    }
+  }
+
+  async function cargarDocentes() {
+    _docentesLoading = true;
+    try {
+      const resp = await fetch(DOCENTES_URL + '?action=docentes');
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data && Array.isArray(data.docentes)) {
+          _docentes = data.docentes;
+          _notificarDocentesCargados();
+          return;
+        }
+      }
+    } catch (e) {}
+
+    // Fallback JSONP por si acaso
     const callbackName = 'docentesCallback_' + Math.round(100000 * Math.random());
+    const script = document.createElement('script');
     window[callbackName] = function(data) {
-      if (data && data.docentes) _docentes = data.docentes;
+      if (data && Array.isArray(data.docentes)) _docentes = data.docentes;
+      _notificarDocentesCargados();
       if (script.parentNode) script.parentNode.removeChild(script);
       delete window[callbackName];
     };
-    const script = document.createElement('script');
-    script.src = API_URL + '?action=docentes&callback=' + callbackName + '&t=' + new Date().getTime();
+    script.onerror = () => { _docentesLoading = false; };
+    script.src = DOCENTES_URL + '?action=docentes&callback=' + callbackName + '&t=' + new Date().getTime();
     document.body.appendChild(script);
   }
 
   function sinAcentos(str) { return str.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
 
-  function filtrarDocentes(query, targetListId) {
-    targetListId = targetListId || 'listaDocentes';
-    const lista = document.getElementById(targetListId);
-    if (!lista) return;
-    if (!query || query.length < 2) { lista.style.display = 'none'; return; }
-    const q = sinAcentos(query.toUpperCase());
-    const matches = _docentes.filter(d => sinAcentos(d.toUpperCase()).includes(q)).slice(0, 8);
-    if (matches.length === 0) { lista.style.display = 'none'; return; }
-    const inputMap = { 'listaDocentes':'nombreTutor', 'listaFirmaTutor':'firmaTutor', 'listaFirmaCoord':'firmaCoord', 'listaFirmaJefe':'firmaJefe' };
-    const inputId = inputMap[targetListId] || 'nombreTutor';
-    lista.innerHTML = matches.map(d => 
-      `<div onclick="seleccionarDocente('${d.replace(/'/g,"\\'")}','${inputId}','${targetListId}')" style="padding:9px 14px; cursor:pointer; font-size:13px; border-bottom:1px solid #f0f0f0;" onmouseover="this.style.background='#f0f4ff'" onmouseout="this.style.background='#fff'">${d}</div>`
-    ).join('');
-    lista.style.display = 'block';
+  function buscarDocentesCoincidentes(query) {
+    const q = sinAcentos(query.trim().toUpperCase());
+    if (!q) return [];
+    const prefijoNombre = [];
+    const prefijoPalabra = [];
+    const contiene = [];
+    for (const d of _docentes) {
+      const norm = sinAcentos(String(d).toUpperCase());
+      if (norm.startsWith(q)) {
+        prefijoNombre.push(d);
+      } else if (norm.split(/\s+/).some(pal => pal.startsWith(q))) {
+        prefijoPalabra.push(d);
+      } else if (norm.includes(q)) {
+        contiene.push(d);
+      }
+    }
+    return [...prefijoNombre, ...prefijoPalabra, ...contiene].slice(0, 12);
   }
 
-  function seleccionarDocente(nombre, inputId, listId) {
-    document.getElementById(inputId).value = nombre;
-    document.getElementById(listId).style.display = 'none';
-    if (inputId === 'nombreTutor') document.getElementById('firmaTutor').value = nombre;
+  function setupDocenteAutocomplete(inputId, listId, onSync) {
+    const input = document.getElementById(inputId);
+    const lista = document.getElementById(listId);
+    if (!input || !lista) return;
+    let activeIdx = -1;
+
+    function cerrar() {
+      lista.style.display = 'none';
+      activeIdx = -1;
+    }
+
+    function elegir(nombre) {
+      input.value = nombre;
+      cerrar();
+      if (typeof onSync === 'function') onSync(nombre);
+    }
+
+    function render(matches) {
+      lista.innerHTML = '';
+      activeIdx = -1;
+      if (!matches.length) {
+        if (_docentesLoading && _docentes.length === 0) {
+          const info = document.createElement('div');
+          info.className = 'autocomplete-item';
+          info.style.color = '#666';
+          info.style.cursor = 'default';
+          info.textContent = 'Cargando catálogo de docentes...';
+          lista.appendChild(info);
+          lista.style.display = 'block';
+          return;
+        }
+        cerrar();
+        return;
+      }
+      matches.forEach((d) => {
+        const div = document.createElement('div');
+        div.className = 'autocomplete-item';
+        div.textContent = d;
+        div.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          elegir(d);
+        });
+        lista.appendChild(div);
+      });
+      lista.style.display = 'block';
+    }
+
+    input.addEventListener('input', () => {
+      input.value = input.value.toUpperCase();
+      if (typeof onSync === 'function') onSync(input.value);
+      const q = input.value.trim();
+      if (q.length < 1) { cerrar(); return; }
+      render(buscarDocentesCoincidentes(q));
+    });
+
+    input.addEventListener('focus', () => {
+      const q = input.value.trim();
+      if (q.length >= 1) {
+        render(buscarDocentesCoincidentes(q));
+      }
+    });
+
+    input.addEventListener('keydown', (e) => {
+      const items = lista.querySelectorAll('.autocomplete-item');
+      if (!items.length || lista.style.display !== 'block') return;
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        activeIdx = Math.min(activeIdx + 1, items.length - 1);
+        items.forEach((el, i) => el.classList.toggle('active', i === activeIdx));
+        items[activeIdx]?.scrollIntoView({ block: 'nearest' });
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        activeIdx = Math.max(activeIdx - 1, 0);
+        items.forEach((el, i) => el.classList.toggle('active', i === activeIdx));
+        items[activeIdx]?.scrollIntoView({ block: 'nearest' });
+      } else if (e.key === 'Enter' && activeIdx >= 0) {
+        e.preventDefault();
+        elegir(items[activeIdx].textContent);
+      } else if (e.key === 'Escape') {
+        cerrar();
+      }
+    });
+
+    input.addEventListener('blur', () => {
+      setTimeout(cerrar, 150);
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!input.contains(e.target) && !lista.contains(e.target)) {
+        cerrar();
+      }
+    });
+  }
+
+  function initAutocompletes() {
+    setupDocenteAutocomplete('nombreTutor', 'listaDocentes', (val) => {
+      const firmaEl = document.getElementById('firmaTutor');
+      if (firmaEl && firmaEl.value !== val) firmaEl.value = val;
+    });
+    setupDocenteAutocomplete('firmaTutor', 'listaFirmaTutor', (val) => {
+      const topEl = document.getElementById('nombreTutor');
+      if (topEl && topEl.value !== val) topEl.value = val;
+    });
+    setupDocenteAutocomplete('firmaCoord', 'listaFirmaCoord');
+    setupDocenteAutocomplete('firmaJefe', 'listaFirmaJefe');
+    setupDocenteAutocomplete('buscarTutor', 'listaBuscarTutor');
   }
 
   // ══════════════════
