@@ -1,132 +1,362 @@
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { ViewMode, ColorTheme, Node3DData } from '../types.ts';
-import { sound } from '../utils/audio.ts';
+import { SERVICES, hex } from '../data/services.ts';
+import type { Service } from '../data/services.ts';
+import { towerSound } from '../utils/towerSound.ts';
 
-interface ThreeCanvasProps {
-  viewMode: ViewMode;
-  colorTheme: ColorTheme;
-  activeNodeId: string | null;
-  onSelectNode: (node: Node3DData | null) => void;
-  isRotating: boolean;
+interface Props {
+  selectedId: string | null;
+  onSelect: (id: string | null) => void;
 }
 
-// Module-level reusable math objects to prevent garbage collection inside render loop
-const _pointer = new THREE.Vector2();
-const _raycaster = new THREE.Raycaster();
-const _targetCamPos = new THREE.Vector3();
-const _targetLookAt = new THREE.Vector3();
-const _tempMatrix = new THREE.Matrix4();
-const _tempPos = new THREE.Vector3();
+interface Tower { s: Service; cap: THREE.Mesh; ring: THREE.Mesh; e: number }
 
-export const NODES_DATA: Node3DData[] = [
-  {
-    id: 'tutorias',
-    title: 'Programa de Tutorías',
-    subtitle: 'Gestión Institucional ITD',
-    color: '#00b4ff',
-    accentColor: '#00e5c0',
-    position: [-5.2, 1.2, 2.5],
-    radius: 1.1,
-    type: 'tutorias',
-    description: 'Seguimiento y registro del programa institucional de tutoría. Formatos ITD-AC-PO-04-03 y ITD-AC-PO-04-02 para coordinadores y tutores docentes.',
-    actionUrl: 'https://da-itd.github.io/C/ITD-AC-PO-04-03-app.html',
-    actionText: 'Ingresar a Tutorías'
-  },
-  {
-    id: 'actualizacion',
-    title: 'Actualización Docente',
-    subtitle: 'Formación Continua y Cursos',
-    color: '#3a6fff',
-    accentColor: '#f5c842',
-    position: [5.2, 1.4, 2.2],
-    radius: 1.1,
-    type: 'actualizacion',
-    description: 'Plataforma oficial de registro, constancias y consulta de actividades de formación y actualización del personal académico del ITD.',
-    actionUrl: 'https://act-doc-itd.vercel.app',
-    actionText: 'Acceder a Actualización'
-  },
-  {
-    id: 'estadisticas',
-    title: 'Reportes y Estadísticas',
-    subtitle: 'Métricas de Impacto Académico',
-    color: '#f59e0b',
-    accentColor: '#ef4444',
-    position: [-3.8, 2.8, -4.5],
-    radius: 0.9,
-    type: 'estadisticas',
-    description: 'Módulo de análisis estadístico de reprobación, retención e impacto de la tutoría en los departamentos académicos.',
-    actionUrl: 'https://da-itd.github.io/C/reportes.html',
-    actionText: 'Consultar Estadísticas'
-  },
-  {
-    id: 'calidad',
-    title: 'Sistema de Gestión (SGI)',
-    subtitle: 'Rumbo al SGI ISO 9001:2026',
-    color: '#a855f7',
-    accentColor: '#38bdf8',
-    position: [3.8, 2.6, -4.5],
-    radius: 0.9,
-    type: 'calidad',
-    description: 'Procedimientos rumbo al SGI Norma ISO 9001:2026 para el aseguramiento del servicio académico y docente.',
-    actionUrl: 'https://www.itdurango.edu.mx/',
-    actionText: 'Ver Normativa ITD'
-  },
-  {
-    id: 'siape',
-    title: 'SIAPE-ITD',
-    subtitle: 'Atención Psicológica Estudiantil',
-    color: '#6ee7b7',
-    accentColor: '#34d399',
-    position: [0, 1.3, 5.6],
-    radius: 0.95,
-    type: 'siape',
-    description: 'Sistema Integral de Atención Psicológica Estudiantil · Oficina de Psicología ITD.',
-    actionUrl: 'https://siape-itd.vercel.app',
-    actionText: 'Acceder a SIAPE-ITD'
+// Las torres se retrasan para dejar el escudo visible al frente de la plataforma.
+const TZ = -1.6;
+
+// Color de la base de las columnas (gris pizarra).
+const BASE_COLOR = 0x8a92a0;
+
+// Cuánto se baja la escena (plataforma + columnas) dentro del cuadro.
+const LOWER = 0;
+
+// Profundidad de la pared de fondo.
+const WALL_Z = -7.5;
+
+const COLUMN_RADIUS = 0.6;
+
+/**
+ * Genera una textura procedural nítida con el título vertical centrado en la cara
+ * frontal del cilindro blanco de cada columna.
+ */
+function createColumnLabelTexture(service: Service, maxAnisotropy: number): THREE.CanvasTexture {
+  const w = 1024;
+  const circumference = 2 * Math.PI * COLUMN_RADIUS;
+  const h = Math.round(w * (service.height / circumference));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+
+  // Fondo blanco limpio de la columna
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, w, h);
+
+  const colorHex = hex(service.color);
+  const centerX = w / 2; // u = 0.5 -> cara frontal (+Z) tras rotar el cilindro Math.PI
+  const centerY = h / 2;
+
+  // Franja vertical sutil de acento institucional en la cara frontal
+  const barW = 10;
+  ctx.fillStyle = colorHex;
+  ctx.globalAlpha = 0.16;
+  ctx.fillRect(centerX - 66, h * 0.08, barW, h * 0.84);
+  ctx.globalAlpha = 1;
+
+  // Texto vertical leyendo de abajo hacia arriba (-90 grados) dentro de la columna
+  const label = service.title + (service.links.length === 1 ? ' ↗' : '');
+  ctx.save();
+  ctx.translate(centerX + 8, centerY);
+  ctx.rotate(-Math.PI / 2);
+
+  let fontSize = 58;
+  const maxTextLength = h * 0.82;
+  ctx.font = `700 ${fontSize}px Inter, system-ui, -apple-system, sans-serif`;
+  while (ctx.measureText(label).width > maxTextLength && fontSize > 26) {
+    fontSize -= 2;
+    ctx.font = `700 ${fontSize}px Inter, system-ui, -apple-system, sans-serif`;
   }
-];
 
-export const ThreeCanvas: React.FC<ThreeCanvasProps> = ({
-  viewMode,
-  colorTheme,
-  activeNodeId,
-  onSelectNode,
-  isRotating
-}) => {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const stateRef = useRef({
-    viewMode,
-    colorTheme,
-    activeNodeId,
-    isRotating,
-    mouseX: 0,
-    mouseY: 0,
-    targetMouseX: 0,
-    targetMouseY: 0,
-    isDragging: false,
-    prevPointerX: 0,
-    prevPointerY: 0,
-    orbitTheta: 0,
-    orbitPhi: Math.PI / 3.8,
-    orbitRadius: 18,
-    hoveredNodeId: null as string | null
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#1a2233';
+  ctx.fillText(label, 0, 0);
+
+  // Pequeño punto de color al inicio inferior del texto
+  const halfLen = ctx.measureText(label).width / 2;
+  ctx.fillStyle = colorHex;
+  ctx.beginPath();
+  ctx.arc(-halfLen - 22, 0, 7, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAnisotropy;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Crea el lienzo animado del sistema solar y espacio profundo para proyectar en la pared de fondo.
+ */
+function createSolarSystemBackdrop(maxAnisotropy: number) {
+  const w = 1440;
+  const h = 620;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+
+  const stars = Array.from({ length: 240 }, () => ({
+    x: Math.random() * w,
+    y: Math.random() * h,
+    r: 0.6 + Math.random() * 1.7,
+    phase: Math.random() * Math.PI * 2,
+    speed: 0.8 + Math.random() * 2.2,
+    tint: Math.random() > 0.82 ? '#9fd3ff' : Math.random() > 0.9 ? '#ffe7b3' : '#ffffff'
+  }));
+
+  const asteroids = Array.from({ length: 95 }, () => ({
+    angle: Math.random() * Math.PI * 2,
+    rx: 255 + Math.random() * 26,
+    speed: 0.08 + Math.random() * 0.05,
+    size: 0.8 + Math.random() * 1.3
+  }));
+
+  const planets = [
+    { name: 'Mercurio', rx: 92,  r: 4.5,  speed: 0.72, angle: 0.4,  color: '#b4bcc8', shade: '#6f7782' },
+    { name: 'Venus',    rx: 130, r: 7.2,  speed: 0.52, angle: 2.1,  color: '#e8c48a', shade: '#a47942' },
+    { name: 'Tierra',   rx: 174, r: 8.4,  speed: 0.38, angle: 4.2,  color: '#3c8dff', shade: '#19458c', earth: true },
+    { name: 'Marte',    rx: 218, r: 6.2,  speed: 0.29, angle: 1.1,  color: '#e0694b', shade: '#8d311d' },
+    { name: 'Júpiter',  rx: 318, r: 19.0, speed: 0.16, angle: 3.4,  color: '#dfb385', shade: '#996a42', jupiter: true },
+    { name: 'Saturno',  rx: 416, r: 15.5, speed: 0.11, angle: 5.5,  color: '#ebd199', shade: '#9c834d', saturn: true },
+    { name: 'Urano',    rx: 505, r: 10.5, speed: 0.075, angle: 0.9, color: '#8de0ea', shade: '#408b99' },
+    { name: 'Neptuno',  rx: 582, r: 10.0, speed: 0.055, angle: 2.8, color: '#4c7dff', shade: '#223e94' }
+  ];
+
+  const cx = w * 0.5;
+  const cy = h * 0.48;
+  const tilt = 0.36; // Perspectiva elíptica de las órbitas
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAnisotropy;
+
+  function draw(elapsed: number) {
+    // 1. Fondo espacial profundo
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#030612');
+    bg.addColorStop(0.55, '#070e24');
+    bg.addColorStop(1, '#0c1530');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    // 2. Nebulosas sutiles
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const neb1 = ctx.createRadialGradient(w * 0.22, h * 0.32, 10, w * 0.22, h * 0.32, 340);
+    neb1.addColorStop(0, 'rgba(65, 95, 220, 0.16)');
+    neb1.addColorStop(0.5, 'rgba(30, 50, 140, 0.07)');
+    neb1.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = neb1;
+    ctx.fillRect(0, 0, w, h);
+
+    const neb2 = ctx.createRadialGradient(w * 0.78, h * 0.6, 10, w * 0.78, h * 0.6, 360);
+    neb2.addColorStop(0, 'rgba(130, 40, 120, 0.15)');
+    neb2.addColorStop(0.5, 'rgba(40, 110, 145, 0.06)');
+    neb2.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = neb2;
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+
+    // 3. Estrellas centelleantes
+    for (const st of stars) {
+      const alpha = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(elapsed * st.speed + st.phase));
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = st.tint;
+      ctx.beginPath();
+      ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // 4. Cometa ocasional
+    const cometCycle = (elapsed * 0.12) % 1;
+    if (cometCycle < 0.35) {
+      const p = cometCycle / 0.35;
+      const sx = w * (0.12 + p * 0.82);
+      const sy = h * (0.14 + p * 0.24);
+      const tail = ctx.createLinearGradient(sx, sy, sx - 90, sy - 26);
+      tail.addColorStop(0, 'rgba(190, 235, 255, 0.85)');
+      tail.addColorStop(1, 'rgba(190, 235, 255, 0)');
+      ctx.strokeStyle = tail;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx - 90, sy - 26);
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(sx, sy, 2.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 5. Anillos orbitales elípticos
+    for (const pl of planets) {
+      ctx.strokeStyle = 'rgba(155, 195, 255, 0.16)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, pl.rx, pl.rx * tilt, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // 6. Cinturón de asteroides entre Marte y Júpiter
+    ctx.fillStyle = 'rgba(190, 200, 220, 0.45)';
+    for (const ast of asteroids) {
+      const a = ast.angle + elapsed * ast.speed;
+      const ax = cx + Math.cos(a) * ast.rx;
+      const ay = cy + Math.sin(a) * ast.rx * tilt;
+      ctx.fillRect(ax, ay, ast.size, ast.size);
+    }
+
+    // 7. Construir lista ordenada por profundidad Y (para pasar detrás/delante del Sol)
+    type DrawBody = { y: number; render: () => void };
+    const bodies: DrawBody[] = [];
+
+    // Sol central
+    bodies.push({
+      y: cy,
+      render: () => {
+        const pulse = 1 + Math.sin(elapsed * 2.1) * 0.04;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const corona = ctx.createRadialGradient(cx, cy, 12, cx, cy, 92 * pulse);
+        corona.addColorStop(0, 'rgba(255, 240, 170, 0.95)');
+        corona.addColorStop(0.32, 'rgba(255, 170, 45, 0.55)');
+        corona.addColorStop(0.65, 'rgba(255, 95, 20, 0.18)');
+        corona.addColorStop(1, 'rgba(255, 70, 0, 0)');
+        ctx.fillStyle = corona;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 92 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        const sunDisc = ctx.createRadialGradient(cx - 8, cy - 8, 4, cx, cy, 34);
+        sunDisc.addColorStop(0, '#fffbe6');
+        sunDisc.addColorStop(0.55, '#ffd04d');
+        sunDisc.addColorStop(1, '#f97316');
+        ctx.fillStyle = sunDisc;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 34, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+
+    for (const pl of planets) {
+      const ang = pl.angle + elapsed * pl.speed;
+      const px = cx + Math.cos(ang) * pl.rx;
+      const py = cy + Math.sin(ang) * pl.rx * tilt;
+      // Escala sutil de perspectiva (más grande cuando pasa al frente)
+      const depthScale = 0.88 + 0.24 * ((Math.sin(ang) + 1) * 0.5);
+      const pr = pl.r * depthScale;
+
+      bodies.push({
+        y: py,
+        render: () => {
+          // Anillo trasero de Saturno
+          if (pl.saturn) {
+            ctx.save();
+            ctx.translate(px, py);
+            ctx.rotate(-0.24);
+            ctx.strokeStyle = 'rgba(225, 200, 150, 0.72)';
+            ctx.lineWidth = 4.5 * depthScale;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, pr * 2.15, pr * 0.62, 0, Math.PI, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Cuerpo del planeta con sombreado direccional hacia el Sol
+          const dirX = cx - px;
+          const dirY = cy - py;
+          const len = Math.hypot(dirX, dirY) || 1;
+          const lx = (dirX / len) * pr * 0.45;
+          const ly = (dirY / len) * pr * 0.45;
+
+          const grad = ctx.createRadialGradient(px + lx, py + ly, pr * 0.15, px, py, pr);
+          grad.addColorStop(0, pl.color);
+          grad.addColorStop(1, pl.shade);
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(px, py, pr, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Detalles de bandas para Júpiter o nubes para Tierra
+          if (pl.jupiter) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(px, py, pr, 0, Math.PI * 2);
+            ctx.clip();
+            ctx.fillStyle = 'rgba(165, 95, 50, 0.42)';
+            ctx.fillRect(px - pr, py - pr * 0.38, pr * 2, pr * 0.18);
+            ctx.fillRect(px - pr, py + pr * 0.12, pr * 2, pr * 0.22);
+            ctx.restore();
+          } else if (pl.earth) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(px, py, pr, 0, Math.PI * 2);
+            ctx.clip();
+            ctx.fillStyle = 'rgba(85, 195, 115, 0.55)';
+            ctx.beginPath();
+            ctx.arc(px - pr * 0.25, py - pr * 0.1, pr * 0.42, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            // Luna orbitando la Tierra
+            const mAng = elapsed * 2.2;
+            const mx = px + Math.cos(mAng) * (pr + 7);
+            const my = py + Math.sin(mAng) * (pr + 7) * 0.45;
+            ctx.fillStyle = '#dde3ee';
+            ctx.beginPath();
+            ctx.arc(mx, my, 2.2 * depthScale, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Anillo delantero de Saturno
+          if (pl.saturn) {
+            ctx.save();
+            ctx.translate(px, py);
+            ctx.rotate(-0.24);
+            ctx.strokeStyle = 'rgba(238, 215, 168, 0.88)';
+            ctx.lineWidth = 4.5 * depthScale;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, pr * 2.15, pr * 0.62, 0, 0, Math.PI);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+      });
+    }
+
+    bodies.sort((a, b) => a.y - b.y);
+    for (const b of bodies) b.render();
+
+    tex.needsUpdate = true;
+  }
+
+  draw(0);
+  return { tex, draw };
+}
+
+export function ThreeCanvas({ selectedId, onSelect }: Props) {
+  const stageRef = useRef<HTMLElement>(null);
+  const selRef = useRef(selectedId);
+  const cbRef = useRef(onSelect);
+  const [off, setOff] = useState(false);
+  const [soundOn, setSoundOn] = useState(true);
+
+  useEffect(() => {
+    selRef.current = selectedId;
+    cbRef.current = onSelect;
   });
 
-  // Keep stateRef in sync with props
   useEffect(() => {
-    stateRef.current.viewMode = viewMode;
-    stateRef.current.colorTheme = colorTheme;
-    stateRef.current.activeNodeId = activeNodeId;
-    stateRef.current.isRotating = isRotating;
-  }, [viewMode, colorTheme, activeNodeId, isRotating]);
+    const stage = stageRef.current;
+    if (!stage) return;
 
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-
-    // 1. Software WebGL Guard (per Three.js skill)
     const isSoftwareGl = (() => {
       const gl = document.createElement('canvas').getContext('webgl2');
       if (!gl) return true;
@@ -137,419 +367,195 @@ export const ThreeCanvas: React.FC<ThreeCanvasProps> = ({
       return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
     })();
 
-    // 2. Renderer setup
-    const renderer = new THREE.WebGLRenderer({
-      antialias: !isSoftwareGl,
-      powerPreference: 'high-performance',
-      alpha: true
-    });
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: !isSoftwareGl, alpha: true, powerPreference: 'high-performance' });
+    } catch {
+      setOff(true);
+      return;
+    }
+    const cv = renderer.domElement;
+    stage.prepend(cv);
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(devicePixelRatio, 2));
     renderer.shadowMap.enabled = !isSoftwareGl;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.setSize(container.clientWidth, container.clientHeight);
 
-    container.appendChild(renderer.domElement);
-
-    // 3. Scene & Camera
-    const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x05080f, 0.028);
-
-    const camera = new THREE.PerspectiveCamera(
-      45,
-      container.clientWidth / container.clientHeight,
-      0.1,
-      120
-    );
-    camera.position.set(0, 5, 20);
-
-    // 4. Environment Map for realistic PBR reflections
-    const pmremGenerator = new THREE.PMREMGenerator(renderer);
-    scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
-    pmremGenerator.dispose();
-
-    // 5. Lighting Rig (3-Point Studio + Ground Fill)
-    const ambientLight = new THREE.AmbientLight(0x0c1b33, 1.2);
-    scene.add(ambientLight);
-
-    const hemiLight = new THREE.HemisphereLight(0x00b4ff, 0x05080f, 1.0);
-    scene.add(hemiLight);
-
-    const keyLight = new THREE.DirectionalLight(0x60a5fa, 2.8);
-    keyLight.position.set(12, 18, 14);
-    keyLight.castShadow = !isSoftwareGl;
+    const sc = new THREE.Scene();
+    const cam = new THREE.PerspectiveCamera(40, 1, 0.1, 60);
+    sc.add(new THREE.HemisphereLight(0xffffff, 0x8892a6, 2.8));
+    const key = new THREE.DirectionalLight(0xffffff, 4);
+    key.position.set(5, 9, 6);
+    key.castShadow = !isSoftwareGl;
     if (!isSoftwareGl) {
-      keyLight.shadow.mapSize.width = 1024;
-      keyLight.shadow.mapSize.height = 1024;
-      keyLight.shadow.bias = -0.0005;
-      keyLight.shadow.normalBias = 0.02;
+      key.shadow.mapSize.set(1024, 1024);
+      key.shadow.bias = -0.0005;
+      key.shadow.normalBias = 0.03;
+      Object.assign(key.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 });
+      key.shadow.camera.updateProjectionMatrix();
     }
-    scene.add(keyLight);
+    sc.add(key);
 
-    const rimLight = new THREE.DirectionalLight(0x00e5c0, 2.0);
-    rimLight.position.set(-14, 10, -10);
-    scene.add(rimLight);
+    const disc = new THREE.Mesh(
+      new THREE.CylinderGeometry(6.1, 6.1, 0.12, 96),
+      new THREE.MeshStandardMaterial({ color: 0xe9ecf2, roughness: 0.9 })
+    );
+    disc.position.y = -0.06;
+    disc.receiveShadow = !isSoftwareGl;
+    sc.add(disc);
 
-    const centerPointLight = new THREE.PointLight(0x00b4ff, 3.5, 18);
-    centerPointLight.position.set(0, 1.5, 0);
-    scene.add(centerPointLight);
+    const rim = new THREE.Mesh(
+      new THREE.TorusGeometry(6.1, 0.04, 8, 144),
+      new THREE.MeshBasicMaterial({ color: 0x7b1034 })
+    );
+    rim.rotation.x = -Math.PI / 2;
+    rim.position.y = 0.01;
+    sc.add(rim);
 
-    // 6. Multi-Part Technological Dais / Ground Platform
-    const daisGroup = new THREE.Group();
-
-    // Base cylinder with bevel
-    const baseGeo = new THREE.CylinderGeometry(8.5, 9.2, 0.4, 48);
-    const baseMat = new THREE.MeshStandardMaterial({
-      color: 0x0a1426,
-      roughness: 0.28,
-      metalness: 0.82
-    });
-    const baseMesh = new THREE.Mesh(baseGeo, baseMat);
-    baseMesh.position.y = -0.2;
-    baseMesh.receiveShadow = !isSoftwareGl;
-    daisGroup.add(baseMesh);
-
-    // Outer neon ring on ground
-    const outerRingGeo = new THREE.RingGeometry(8.2, 8.45, 64);
-    const outerRingMat = new THREE.MeshBasicMaterial({
-      color: 0x00b4ff,
-      side: THREE.DoubleSide
-    });
-    const outerRingMesh = new THREE.Mesh(outerRingGeo, outerRingMat);
-    outerRingMesh.rotation.x = -Math.PI / 2;
-    outerRingMesh.position.y = 0.02;
-    daisGroup.add(outerRingMesh);
-
-    // Inner glowing ring
-    const innerRingGeo = new THREE.RingGeometry(4.4, 4.6, 64);
-    const innerRingMat = new THREE.MeshBasicMaterial({
-      color: 0x00e5c0,
-      side: THREE.DoubleSide
-    });
-    const innerRingMesh = new THREE.Mesh(innerRingGeo, innerRingMat);
-    innerRingMesh.rotation.x = -Math.PI / 2;
-    innerRingMesh.position.y = 0.025;
-    daisGroup.add(innerRingMesh);
-
-    // Ground tech grid (coplanar safe)
-    const gridHelper = new THREE.GridHelper(30, 30, 0x00b4ff, 0x0b2545);
-    gridHelper.position.y = -0.42;
-    daisGroup.add(gridHelper);
-
-    // Soft radial contact shadow plane
-    const shadowGeo = new THREE.PlaneGeometry(24, 24);
-    const shadowCanvas = document.createElement('canvas');
-    shadowCanvas.width = 128;
-    shadowCanvas.height = 128;
-    const shadowCtx = shadowCanvas.getContext('2d')!;
-    const grad = shadowCtx.createRadialGradient(64, 64, 10, 64, 64, 60);
-    grad.addColorStop(0, 'rgba(0, 0, 0, 0.7)');
-    grad.addColorStop(0.5, 'rgba(0, 0, 0, 0.35)');
-    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    shadowCtx.fillStyle = grad;
-    shadowCtx.fillRect(0, 0, 128, 128);
-    const shadowTex = new THREE.CanvasTexture(shadowCanvas);
-    const shadowMat = new THREE.MeshBasicMaterial({
-      map: shadowTex,
-      transparent: true,
-      depthWrite: false,
-      opacity: 0.65
-    });
-    const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
-    shadowMesh.rotation.x = -Math.PI / 2;
-    shadowMesh.position.y = -0.43;
-    daisGroup.add(shadowMesh);
-
-    scene.add(daisGroup);
-
-    // 7. Central Holographic Core (TecNM / ITD Node)
-    const coreGroup = new THREE.Group();
-    coreGroup.position.set(0, 2.2, 0);
-
-    // Central Polyhedral Crystal Core
-    const crystalGeo = new THREE.IcosahedronGeometry(1.6, 1);
-    const crystalMat = new THREE.MeshPhysicalMaterial({
-      color: 0x00e5c0,
-      emissive: 0x005577,
-      emissiveIntensity: 0.4,
-      roughness: 0.1,
-      metalness: 0.2,
-      transmission: isSoftwareGl ? 0 : 0.85,
-      transparent: true,
-      opacity: isSoftwareGl ? 0.6 : 0.9,
-      ior: 1.52,
-      thickness: 1.2
-    });
-    const crystalMesh = new THREE.Mesh(crystalGeo, crystalMat);
-    coreGroup.add(crystalMesh);
-
-    // Inner wireframe sphere
-    const wireGeo = new THREE.IcosahedronGeometry(1.2, 1);
-    const wireMat = new THREE.MeshBasicMaterial({
-      color: 0x00b4ff,
-      wireframe: true,
-      transparent: true,
-      opacity: 0.65
-    });
-    const wireMesh = new THREE.Mesh(wireGeo, wireMat);
-    coreGroup.add(wireMesh);
-
-    // Gyroscopic Ring 1 (Horizontal tilt)
-    const ring1Geo = new THREE.TorusGeometry(2.4, 0.08, 16, 64);
-    const ring1Mat = new THREE.MeshStandardMaterial({
-      color: 0x00b4ff,
-      roughness: 0.2,
-      metalness: 0.9
-    });
-    const ring1Mesh = new THREE.Mesh(ring1Geo, ring1Mat);
-    ring1Mesh.rotation.x = Math.PI / 4;
-    coreGroup.add(ring1Mesh);
-
-    // Gyroscopic Ring 2 (Vertical counter-tilt, gold accent)
-    const ring2Geo = new THREE.TorusGeometry(3.1, 0.06, 16, 64);
-    const ring2Mat = new THREE.MeshStandardMaterial({
-      color: 0xf5c842,
-      roughness: 0.25,
-      metalness: 0.85
-    });
-    const ring2Mesh = new THREE.Mesh(ring2Geo, ring2Mat);
-    ring2Mesh.rotation.y = Math.PI / 3;
-    coreGroup.add(ring2Mesh);
-
-    // Gyroscopic Ring 3 (Equatorial thin track)
-    const ring3Geo = new THREE.TorusGeometry(3.7, 0.04, 16, 64);
-    const ring3Mat = new THREE.MeshStandardMaterial({
-      color: 0x3a6fff,
-      roughness: 0.3,
-      metalness: 0.8
-    });
-    const ring3Mesh = new THREE.Mesh(ring3Geo, ring3Mat);
-    coreGroup.add(ring3Mesh);
-
-    scene.add(coreGroup);
-
-    // 8. Satellite Interactive Nodes
-    const satelliteMeshes: {
-      id: string;
-      group: THREE.Group;
-      mesh: THREE.Mesh;
-      ring: THREE.Mesh;
-      beam: THREE.Mesh;
-      halo: THREE.Mesh;
-      data: Node3DData;
-    }[] = [];
-
-    const raycastTargets: THREE.Object3D[] = [];
-
-    NODES_DATA.forEach((node) => {
-      const sGroup = new THREE.Group();
-      sGroup.position.set(...node.position);
-
-      // Node crystal shape
-      let sGeo: THREE.BufferGeometry;
-      if (node.type === 'tutorias') {
-        sGeo = new THREE.OctahedronGeometry(node.radius, 0);
-      } else if (node.type === 'actualizacion') {
-        sGeo = new THREE.DodecahedronGeometry(node.radius, 0);
-      } else if (node.type === 'estadisticas') {
-        sGeo = new THREE.BoxGeometry(node.radius * 1.4, node.radius * 1.4, node.radius * 1.4);
-      } else if (node.type === 'siape') {
-        sGeo = new THREE.TorusKnotGeometry(node.radius * 0.6, node.radius * 0.2, 64, 16);
-      } else {
-        sGeo = new THREE.ConeGeometry(node.radius * 1.2, node.radius * 2, 6);
-      }
-
-      const sMat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color(node.color),
-        roughness: 0.2,
-        metalness: 0.75,
-        emissive: new THREE.Color(node.color),
-        emissiveIntensity: 0.35
-      });
-
-      const sMesh = new THREE.Mesh(sGeo, sMat);
-      sMesh.userData = { nodeId: node.id, isNode: true, data: node };
-      sGroup.add(sMesh);
-      raycastTargets.push(sMesh);
-
-      // Orbiting energy halo ring
-      const haloGeo = new THREE.TorusGeometry(node.radius * 1.7, 0.04, 16, 48);
-      const haloMat = new THREE.MeshBasicMaterial({
-        color: new THREE.Color(node.accentColor),
+    // Escudo ITD impreso en el piso.
+    const maxAniso = renderer.capabilities.getMaxAnisotropy();
+    const crestTex = new THREE.TextureLoader().load('/logo_itdurango.png');
+    crestTex.colorSpace = THREE.SRGBColorSpace;
+    crestTex.anisotropy = maxAniso;
+    const crestW = 6.2;
+    const crest = new THREE.Mesh(
+      new THREE.PlaneGeometry(crestW, crestW * (374 / 316)),
+      new THREE.MeshBasicMaterial({
+        map: crestTex,
         transparent: true,
-        opacity: 0.75
-      });
-      const haloMesh = new THREE.Mesh(haloGeo, haloMat);
-      haloMesh.rotation.x = Math.PI / 2;
-      sGroup.add(haloMesh);
+        blending: THREE.MultiplyBlending,
+        premultipliedAlpha: true,
+        depthWrite: false
+      })
+    );
+    crest.rotation.x = -Math.PI / 2;
+    crest.position.set(0, 0.01, 1.0);
+    crest.renderOrder = 1;
+    sc.add(crest);
 
-      // Vertical energy conduit beam connecting to ground
-      const beamHeight = node.position[1] + 0.4;
-      const beamGeo = new THREE.CylinderGeometry(0.04, 0.04, beamHeight, 12);
-      const beamMat = new THREE.MeshBasicMaterial({
-        color: new THREE.Color(node.color),
-        transparent: true,
-        opacity: 0.35
-      });
-      const beamMesh = new THREE.Mesh(beamGeo, beamMat);
-      beamMesh.position.y = -beamHeight / 2;
-      sGroup.add(beamMesh);
+    // Piso gris del cuarto
+    const roomFloor = new THREE.Mesh(
+      new THREE.PlaneGeometry(60, 40),
+      new THREE.MeshStandardMaterial({ color: 0x9aa1ae, roughness: 1 })
+    );
+    roomFloor.rotation.x = -Math.PI / 2;
+    roomFloor.position.set(0, -0.13, 5);
+    roomFloor.receiveShadow = !isSoftwareGl;
+    sc.add(roomFloor);
 
-      // Base footprint ring on dais
-      const footGeo = new THREE.RingGeometry(0.4, 0.55, 32);
-      const footMat = new THREE.MeshBasicMaterial({
-        color: new THREE.Color(node.color),
-        side: THREE.DoubleSide
-      });
-      const footMesh = new THREE.Mesh(footGeo, footMat);
-      footMesh.rotation.x = -Math.PI / 2;
-      footMesh.position.y = -node.position[1] + 0.03;
-      sGroup.add(footMesh);
+    // Pared de fondo espacial + mural animado del Sistema Solar
+    const wall = new THREE.Mesh(
+      new THREE.PlaneGeometry(60, 18),
+      new THREE.MeshBasicMaterial({ color: 0x050918 })
+    );
+    wall.position.set(0, 8.87, WALL_Z);
+    sc.add(wall);
 
-      scene.add(sGroup);
+    const solar = createSolarSystemBackdrop(maxAniso);
+    const spaceScreen = new THREE.Mesh(
+      new THREE.PlaneGeometry(24, 10.33),
+      new THREE.MeshBasicMaterial({ map: solar.tex })
+    );
+    spaceScreen.position.set(0, 4.95, WALL_Z + 0.03);
+    sc.add(spaceScreen);
 
-      satelliteMeshes.push({
-        id: node.id,
-        group: sGroup,
-        mesh: sMesh,
-        ring: footMesh,
-        beam: beamMesh,
-        halo: haloMesh,
-        data: node
+    const columnTextures: THREE.CanvasTexture[] = [];
+    const towers: Tower[] = [];
+    const pick: THREE.Mesh[] = [];
+    SERVICES.forEach((s) => {
+      const g = new THREE.Group();
+      g.position.set(s.x, 0, s.z ?? TZ);
+      const base = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.15, 1.2, 0.3, 48),
+        new THREE.MeshStandardMaterial({ color: BASE_COLOR, roughness: 0.55, metalness: 0.1 })
+      );
+      base.position.y = 0.15;
+
+      const labelTex = createColumnLabelTexture(s, maxAniso);
+      columnTextures.push(labelTex);
+      const body = new THREE.Mesh(
+        new THREE.CylinderGeometry(COLUMN_RADIUS, COLUMN_RADIUS, s.height, 40),
+        new THREE.MeshStandardMaterial({
+          map: labelTex,
+          color: 0xffffff,
+          roughness: 0.42,
+          metalness: 0.04
+        })
+      );
+      body.position.y = 0.3 + s.height / 2;
+      // Rota el cilindro Pi radianes para centrar u = 0.5 hacia la cámara (+Z)
+      body.rotation.y = Math.PI;
+
+      const cap = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.63, 0.63, 0.35, 40),
+        new THREE.MeshStandardMaterial({
+          color: s.color,
+          roughness: 0.4,
+          metalness: 0.2,
+          emissive: s.color,
+          emissiveIntensity: 0
+        })
+      );
+      cap.position.y = 0.3 + s.height + 0.17;
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.95, 0.025, 16, 80),
+        new THREE.MeshBasicMaterial({ color: s.color })
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 0.3 + s.height + 0.75;
+      [base, body, cap].forEach((m) => {
+        m.castShadow = !isSoftwareGl;
+        m.receiveShadow = !isSoftwareGl;
+        m.userData.id = s.id;
+        pick.push(m);
       });
+      g.add(base, body, cap, ring);
+      sc.add(g);
+      towers.push({ s, cap, ring, e: 0 });
     });
 
-    // 9. Floating Data Particles (InstancedMesh for high performance)
-    const particleCount = 160;
-    const particleGeo = new THREE.BoxGeometry(0.09, 0.09, 0.09);
-    const particleMat = new THREE.MeshBasicMaterial({
-      color: 0x00e5c0,
-      transparent: true,
-      opacity: 0.8
+    const ray = new THREE.Raycaster();
+    const ndc = new THREE.Vector2();
+    let px = 0;
+    let hov: string | null = null;
+    const hit = (e: PointerEvent | MouseEvent): string | null => {
+      const r = cv.getBoundingClientRect();
+      ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(ndc, cam);
+      const h = ray.intersectObjects(pick)[0];
+      return h ? (h.object.userData.id as string) : null;
+    };
+    const onMove = (e: PointerEvent) => {
+      px = calm ? 0 : ((e.clientX - cv.getBoundingClientRect().left) / cv.clientWidth) * 2 - 1;
+      const id = hit(e);
+      if (id && id !== hov) towerSound.hover(id);
+      hov = id;
+      cv.style.cursor = hov ? 'pointer' : 'default';
+    };
+    const onLeave = () => { hov = null; px = 0; };
+    const onClick = (e: MouseEvent) => cbRef.current(hit(e));
+    cv.addEventListener('pointermove', onMove);
+    cv.addEventListener('pointerleave', onLeave);
+    cv.addEventListener('click', onClick);
+
+    let W = 1, H = 1;
+    const ro = new ResizeObserver(() => {
+      W = stage.clientWidth;
+      H = stage.clientHeight;
+      if (!W || !H) return;
+      renderer.setSize(W, H, false);
+      cam.aspect = W / H;
+      cam.updateProjectionMatrix();
     });
-    const instancedParticles = new THREE.InstancedMesh(particleGeo, particleMat, particleCount);
+    ro.observe(stage);
 
-    const particleSpeeds: { radius: number; speed: number; y: number; angle: number }[] = [];
-    for (let i = 0; i < particleCount; i++) {
-      const radius = 3 + Math.random() * 8.5;
-      const angle = Math.random() * Math.PI * 2;
-      const y = 0.5 + Math.random() * 6;
-      const speed = (0.2 + Math.random() * 0.4) * (Math.random() > 0.5 ? 1 : -1);
-      particleSpeeds.push({ radius, speed, y, angle });
-
-      _tempPos.set(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
-      _tempMatrix.setPosition(_tempPos);
-      instancedParticles.setMatrixAt(i, _tempMatrix);
-    }
-    instancedParticles.instanceMatrix.needsUpdate = true;
-    instancedParticles.computeBoundingSphere();
-    scene.add(instancedParticles);
-
-    // 10. Pointer and Interaction Handlers
-    const onPointerMove = (e: MouseEvent) => {
-      const rect = container.getBoundingClientRect();
-      const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      const y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-
-      _pointer.x = x;
-      _pointer.y = y;
-
-      stateRef.current.targetMouseX = x;
-      stateRef.current.targetMouseY = y;
-
-      if (stateRef.current.isDragging && stateRef.current.viewMode === 'space3d') {
-        const deltaX = e.clientX - stateRef.current.prevPointerX;
-        const deltaY = e.clientY - stateRef.current.prevPointerY;
-        stateRef.current.orbitTheta -= deltaX * 0.007;
-        stateRef.current.orbitPhi = Math.max(
-          0.15,
-          Math.min(Math.PI / 2.1, stateRef.current.orbitPhi - deltaY * 0.007)
-        );
-        stateRef.current.prevPointerX = e.clientX;
-        stateRef.current.prevPointerY = e.clientY;
-      }
-
-      // Raycasting for hover highlighting
-      _raycaster.setFromCamera(_pointer, camera);
-      const intersects = _raycaster.intersectObjects(raycastTargets);
-
-      if (intersects.length > 0) {
-        const hit = intersects[0].object;
-        const nodeId = hit.userData.nodeId;
-        if (stateRef.current.hoveredNodeId !== nodeId) {
-          stateRef.current.hoveredNodeId = nodeId;
-          container.style.cursor = 'pointer';
-          sound.playHover();
-        }
-      } else {
-        if (stateRef.current.hoveredNodeId !== null) {
-          stateRef.current.hoveredNodeId = null;
-          container.style.cursor = stateRef.current.viewMode === 'space3d' ? 'grab' : 'default';
-        }
-      }
-    };
-
-    const onPointerDown = (e: MouseEvent) => {
-      stateRef.current.isDragging = true;
-      stateRef.current.prevPointerX = e.clientX;
-      stateRef.current.prevPointerY = e.clientY;
-      if (stateRef.current.viewMode === 'space3d') {
-        container.style.cursor = 'grabbing';
-      }
-    };
-
-    const onPointerUp = (e: MouseEvent) => {
-      stateRef.current.isDragging = false;
-      container.style.cursor = stateRef.current.hoveredNodeId ? 'pointer' : 'default';
-
-      // Check click raycast
-      const rect = container.getBoundingClientRect();
-      const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      const y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-      _pointer.x = x;
-      _pointer.y = y;
-      _raycaster.setFromCamera(_pointer, camera);
-      const intersects = _raycaster.intersectObjects(raycastTargets);
-
-      if (intersects.length > 0) {
-        const hit = intersects[0].object;
-        const hitData = hit.userData.data as Node3DData;
-        sound.playSelect();
-        onSelectNode(hitData);
-      }
-    };
-
-    const onWheel = (e: WheelEvent) => {
-      if (stateRef.current.viewMode === 'space3d') {
-        e.preventDefault();
-        stateRef.current.orbitRadius = Math.max(
-          8,
-          Math.min(32, stateRef.current.orbitRadius + e.deltaY * 0.02)
-        );
-      }
-    };
-
-    container.addEventListener('pointermove', onPointerMove);
-    container.addEventListener('pointerdown', onPointerDown);
-    window.addEventListener('pointerup', onPointerUp);
-    container.addEventListener('wheel', onWheel, { passive: false });
-
-    // 11. Responsive Resize
-    const handleResize = () => {
-      if (!container) return;
-      const width = container.clientWidth;
-      const height = container.clientHeight;
-      camera.aspect = width / height;
-      camera.updateProjectionMatrix();
-      renderer.setSize(width, height);
-    };
-    window.addEventListener('resize', handleResize);
-
-    // 12. Paced Render Loop (per Three.js skill rules)
+    const look = new THREE.Vector3(0, 1.3, 0);
+    const lt = new THREE.Vector3();
+    const tp = new THREE.Vector3();
+    let last = performance.now();
+    let elapsed = 0;
     let frameId = 0;
-    const clock = new THREE.Clock();
 
     function afterDraw(cb: () => void) {
       const gl = renderer.getContext() as WebGL2RenderingContext;
@@ -567,198 +573,71 @@ export const ThreeCanvas: React.FC<ThreeCanvasProps> = ({
       frameId = window.setTimeout(poll, 5);
     }
 
-    function tick() {
-      const delta = Math.min(clock.getDelta(), 0.1);
-      const elapsed = clock.getElapsedTime();
-      const current = stateRef.current;
+    const tick = () => {
+      const now = performance.now();
+      const dt = Math.min((now - last) / 1000, 0.1);
+      last = now;
+      if (!calm) elapsed += dt;
 
-      // Mouse smoothing
-      current.mouseX = THREE.MathUtils.damp(current.mouseX, current.targetMouseX, 4.0, delta);
-      current.mouseY = THREE.MathUtils.damp(current.mouseY, current.targetMouseY, 4.0, delta);
+      const k = calm ? 1 : 1 - Math.exp(-3.5 * dt);
+      const dist = Math.min(28, Math.max(12, 7.4 / (Math.tan((20 * Math.PI) / 180) * cam.aspect)));
+      const sel = selRef.current;
+      const t = towers.find((o) => o.s.id === sel);
+      if (t) { tp.set(t.s.x * 0.55, 3.4 + LOWER, dist * 0.72); lt.set(t.s.x * 0.7, 1.5 + LOWER, t.s.z ?? TZ); }
+      else { tp.set(px * 0.7, 5.6 + LOWER, dist); lt.set(0, 1.0 + LOWER, -0.6); }
+      cam.position.lerp(tp, k);
+      look.lerp(lt, k);
+      cam.lookAt(look);
 
-      // Auto rotation
-      if (current.isRotating) {
-        coreGroup.rotation.y += delta * 0.45;
-        ring1Mesh.rotation.z += delta * 0.3;
-        ring2Mesh.rotation.x += delta * 0.25;
-        daisGroup.rotation.y += delta * 0.05;
-      }
-
-      // Crystal breathing pulse
-      const pulseScale = 1 + Math.sin(elapsed * 2.2) * 0.04;
-      crystalMesh.scale.set(pulseScale, pulseScale, pulseScale);
-      centerPointLight.intensity = 3.2 + Math.sin(elapsed * 3.5) * 0.8;
-
-      // Dynamic color theme adjustment
-      if (current.colorTheme === 'cyber') {
-        centerPointLight.color.setHex(0x00e5c0);
-        keyLight.color.setHex(0x00b4ff);
-        rimLight.color.setHex(0xff007f);
-      } else if (current.colorTheme === 'gold') {
-        centerPointLight.color.setHex(0xf5c842);
-        keyLight.color.setHex(0xffb703);
-        rimLight.color.setHex(0x00b4ff);
-      } else {
-        // TecNM Default
-        centerPointLight.color.setHex(0x00b4ff);
-        keyLight.color.setHex(0x60a5fa);
-        rimLight.color.setHex(0x00e5c0);
-      }
-
-      // Satellite nodes animation
-      satelliteMeshes.forEach((item, idx) => {
-        const nodeYOffset = Math.sin(elapsed * 1.8 + idx * 1.2) * 0.18;
-        item.group.position.y = item.data.position[1] + nodeYOffset;
-        item.mesh.rotation.y += delta * 0.7;
-        item.mesh.rotation.x += delta * 0.35;
-        item.halo.rotation.z += delta * 1.2;
-
-        const isHovered = current.hoveredNodeId === item.id;
-        const isSelected = current.activeNodeId === item.id;
-
-        const targetScale = isSelected ? 1.4 : isHovered ? 1.22 : 1.0;
-        item.mesh.scale.setScalar(
-          THREE.MathUtils.damp(item.mesh.scale.x, targetScale, 8.0, delta)
-        );
-
-        // Enhance emissive on hover
-        const targetEmissive = isSelected ? 0.9 : isHovered ? 0.7 : 0.35;
-        const mat = item.mesh.material as THREE.MeshStandardMaterial;
-        mat.emissiveIntensity = THREE.MathUtils.damp(
-          mat.emissiveIntensity,
-          targetEmissive,
-          8.0,
-          delta
-        );
+      towers.forEach((o) => {
+        const on = o.s.id === sel;
+        const h = o.s.id === hov;
+        o.e += ((on ? 0.55 : h ? 0.3 : 0) - o.e) * (calm ? 1 : 1 - Math.exp(-8 * dt));
+        (o.cap.material as THREE.MeshStandardMaterial).emissiveIntensity = o.e;
+        if (!calm) o.ring.rotation.z += dt * (on ? 1.1 : 0.35);
       });
 
-      // Update particle stream
-      for (let i = 0; i < particleCount; i++) {
-        const p = particleSpeeds[i];
-        p.angle += delta * p.speed * 0.6;
-        const px = Math.cos(p.angle) * p.radius;
-        const pz = Math.sin(p.angle) * p.radius;
-        const py = p.y + Math.sin(elapsed * 1.5 + i) * 0.3;
+      if (!calm) solar.draw(elapsed);
 
-        _tempPos.set(px, py, pz);
-        _tempMatrix.setPosition(_tempPos);
-        instancedParticles.setMatrixAt(i, _tempMatrix);
-      }
-      instancedParticles.instanceMatrix.needsUpdate = true;
-
-      // Camera positioning logic
-      if (current.viewMode === 'space3d') {
-        if (current.activeNodeId) {
-          // Focus on active node
-          const targetNode = NODES_DATA.find((n) => n.id === current.activeNodeId);
-          if (targetNode) {
-            _targetLookAt.set(...targetNode.position);
-            _targetCamPos.set(
-              targetNode.position[0] * 1.6 + 1.5,
-              targetNode.position[1] + 1.2,
-              targetNode.position[2] * 1.6 + 4.5
-            );
-          }
-        } else {
-          // Orbit view
-          const sinPhi = Math.sin(current.orbitPhi);
-          const cosPhi = Math.cos(current.orbitPhi);
-          const sinTheta = Math.sin(current.orbitTheta);
-          const cosTheta = Math.cos(current.orbitTheta);
-
-          _targetCamPos.set(
-            current.orbitRadius * sinPhi * sinTheta,
-            current.orbitRadius * cosPhi,
-            current.orbitRadius * sinPhi * cosTheta
-          );
-          _targetLookAt.set(0, 1.8, 0);
-        }
-      } else {
-        // Portal background mode: Gentle tilt and parallax following mouse
-        _targetCamPos.set(
-          current.mouseX * 3.5,
-          4.5 - current.mouseY * 2.0,
-          19 + Math.sin(elapsed * 0.3) * 0.8
-        );
-        _targetLookAt.set(current.mouseX * 0.8, 2.0, 0);
-      }
-
-      // Smooth camera interpolation
-      camera.position.x = THREE.MathUtils.damp(camera.position.x, _targetCamPos.x, 3.5, delta);
-      camera.position.y = THREE.MathUtils.damp(camera.position.y, _targetCamPos.y, 3.5, delta);
-      camera.position.z = THREE.MathUtils.damp(camera.position.z, _targetCamPos.z, 3.5, delta);
-
-      _tempPos.set(
-        THREE.MathUtils.damp(camera.position.x, _targetLookAt.x, 3.5, delta),
-        THREE.MathUtils.damp(camera.position.y, _targetLookAt.y, 3.5, delta),
-        THREE.MathUtils.damp(camera.position.z, _targetLookAt.z, 3.5, delta)
-      );
-      camera.lookAt(_targetLookAt);
-
-      renderer.render(scene, camera);
-
-      if (isSoftwareGl) {
-        afterDraw(tick);
-      } else {
-        frameId = requestAnimationFrame(tick);
-      }
-    }
-
+      renderer.render(sc, cam);
+      if (isSoftwareGl) afterDraw(tick);
+      else frameId = requestAnimationFrame(tick);
+    };
     tick();
 
-    // 13. Resource Cleanup
     return () => {
       cancelAnimationFrame(frameId);
       clearTimeout(frameId);
-      window.removeEventListener('resize', handleResize);
-      container.removeEventListener('pointermove', onPointerMove);
-      container.removeEventListener('pointerdown', onPointerDown);
-      window.removeEventListener('pointerup', onPointerUp);
-      container.removeEventListener('wheel', onWheel);
-
-      // Dispose geometries and materials
-      [
-        baseGeo,
-        outerRingGeo,
-        innerRingGeo,
-        shadowGeo,
-        crystalGeo,
-        wireGeo,
-        ring1Geo,
-        ring2Geo,
-        ring3Geo,
-        particleGeo
-      ].forEach((g) => g.dispose());
-
-      [
-        baseMat,
-        outerRingMat,
-        innerRingMat,
-        shadowMat,
-        crystalMat,
-        wireMat,
-        ring1Mat,
-        ring2Mat,
-        ring3Mat,
-        particleMat
-      ].forEach((m) => m.dispose());
-
+      ro.disconnect();
+      cv.removeEventListener('pointermove', onMove);
+      cv.removeEventListener('pointerleave', onLeave);
+      cv.removeEventListener('click', onClick);
+      sc.traverse((o) => {
+        if (o instanceof THREE.Mesh) {
+          o.geometry.dispose();
+          (o.material as THREE.Material).dispose();
+        }
+      });
+      columnTextures.forEach((tx) => tx.dispose());
+      solar.tex.dispose();
+      crestTex.dispose();
       renderer.dispose();
-      if (container.contains(renderer.domElement)) {
-        container.removeChild(renderer.domElement);
-      }
+      cv.remove();
     };
-  }, [onSelectNode]);
+  }, []);
 
   return (
-    <div
-      ref={containerRef}
-      className="absolute inset-0 w-full h-full overflow-hidden pointer-events-auto"
-      style={{
-        zIndex: viewMode === 'space3d' ? 10 : 0,
-        opacity: viewMode === 'space3d' ? 1 : 0.88,
-        transition: 'opacity 0.6s ease'
-      }}
-    />
+    <section ref={stageRef} className={'stage' + (off ? ' off' : '')} aria-label="Vista 3D de los servicios">
+      <button
+        className="snd"
+        onClick={() => {
+          const next = !soundOn;
+          towerSound.enabled = next;
+          setSoundOn(next);
+        }}
+      >
+        {soundOn ? 'Sonido: activado' : 'Sonido: silenciado'}
+      </button>
+    </section>
   );
-};
+}
