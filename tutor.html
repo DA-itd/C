@@ -482,9 +482,9 @@
               <th colspan="2" class="sub">Tutoría</th>
               <th rowspan="2" class="sub">Canalizado</th>
               <th colspan="6" class="header-canalizacion">Áreas de Canalización</th>
+              <th rowspan="2" class="sub" style="min-width:80px;">Otras Áreas</th>
               <th rowspan="2" class="td-calif sub">Calif. <span style="color:#ffb3b3">*</span></th>
               <th rowspan="2" class="sub" style="min-width:90px; background:#0055b3;">Estatus</th>
-              <th rowspan="2" class="sub" style="min-width:80px;">Otras Áreas</th>
               <th rowspan="2" class="sub" style="background:#1a7f5a; min-width: 70px;">Anotar Tutorías<br>(1 o 2) <span style="color:#ffb3b3">*</span></th>
               <th rowspan="2" style="width:28px;"></th>
             </tr>
@@ -516,6 +516,7 @@
               <td id="tot-a4"    class="total-count">0</td>
               <td id="tot-a5"    class="total-count">0</td>
               <td id="tot-a6"    class="total-count">0</td>
+              <td></td>
               <td id="tot-prom"  class="total-count">—</td>
               <td colspan="1" style="background:#fff; color:#333; font-size:10px; text-align:left; padding-left:10px; line-height:1.4; border:1px solid var(--borde);">
                 <div style="display:flex; flex-direction:column; gap:2px;">
@@ -524,7 +525,6 @@
                   <div><strong style="color:#555">DESERTÓ:</strong> <span id="tot-des" style="font-size:12px;">0</span></div>
                 </div>
               </td>
-              <td></td>
               <td colspan="2"></td>
             </tr>
           </tfoot>
@@ -933,9 +933,9 @@
       <td><input type="checkbox" id="a4-${uid}" onchange="actualizarTotales()"></td>
       <td><input type="checkbox" id="a5-${uid}" onchange="actualizarTotales()"></td>
       <td><input type="checkbox" id="a6-${uid}" onchange="actualizarTotales()"></td>
+      <td class="td-otra"><input type="text" class="td-input" id="oa-${uid}" placeholder="Especifique" style="text-transform:uppercase" oninput="this.value=this.value.toUpperCase()"></td>
       <td class="td-calif"><input type="text" class="td-input" id="cf-${uid}" placeholder="—" maxlength="1" oninput="validarCalificacionInput(this, ${uid})" onblur="validarCalif(${uid})"><span class="tip-error">0 a 4</span></td>
       <td><select id="st-${uid}" onchange="actualizarTotales()" style="border:none; border-bottom:1.5px solid var(--borde); background:transparent; font-family:'IBM Plex Sans',sans-serif; font-size:11px; width:100%; text-align:center; cursor:pointer; outline:none; padding:3px 2px;"><option value="">—</option><option value="PASÓ" style="color:var(--verde); font-weight:bold;">PASÓ</option><option value="REPROBÓ" style="color:var(--rojo); font-weight:bold;">REPROBÓ</option><option value="DESERTÓ" style="color:#666; font-weight:bold;">DESERTÓ</option></select></td>
-      <td class="td-otra"><input type="text" class="td-input" id="oa-${uid}" placeholder="Especifique" style="text-transform:uppercase" oninput="this.value=this.value.toUpperCase()"></td>
       <td><input type="text" class="td-input" id="t1-${uid}" placeholder="*" maxlength="1" style="text-align:center; padding:2px;" oninput="validarTutoriaInput(this)"></td>
       <td><button class="btn-del-row" onclick="eliminarFila(${uid})">✕</button></td>
     `;
