@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { CSSProperties } from 'react';
 import { SERVICES, hex } from '../data/services.ts';
+import { towerSound } from '../utils/towerSound.ts';
 
 interface Props {
   selectedId: string | null;
@@ -21,6 +22,7 @@ export function Services({ selectedId, onSelect }: Props) {
   }, [selectedId]);
   return (
     <section>
+      <p className="itd-heading">INSTITUTO TECNOLÓGICO DE DURANGO</p>
       <h1 className="title">Desarrollo Académico</h1>
       <p className="lead">
         Acceso a los sistemas de tutorías, actualización docente y atención psicológica estudiantil del ITD.
@@ -33,6 +35,7 @@ export function Services({ selectedId, onSelect }: Props) {
               style={accent(s.color)}
               aria-pressed={s.links.length > 1 ? selectedId === s.id : undefined}
               title={s.links.length === 1 ? 'Abre el sistema en una pestaña nueva' : undefined}
+              onMouseEnter={() => towerSound.hover(s.id)}
               onClick={() => onSelect(s.id)}
             >
               <i />

@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ITD-AC-PO-04-03 · Reporte Coordinador de Tutoría</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --azul: #003087;
+    --azul-claro: #0055b3;
+    --rojo: #c8102e;
+    --gris-oscuro: #1a1a2e;
+    --gris-medio: #4a4a6a;
+    --gris-claro: #e8eaf0;
+    --verde: #00843d;
+    --fondo: #f0f2f8;
+    --sombra: 0 4px 24px rgba(0,48,135,0.12);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'IBM Plex Sans', sans-serif; background: var(--fondo); color: var(--gris-oscuro); min-height: 100vh; }
+
+  /* HEADER */
+  header { background: #ffffff; color: var(--gris-oscuro); position: sticky; top: 0; z-index: 100; box-shadow: 0 4px 24px rgba(0,0,0,.08); border-bottom: 3px solid var(--azul); }
+  .header-inner { max-width: 1100px; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; gap: 16px; }
+  .header-logo { height: 50px; width: auto; object-fit: contain; flex-shrink: 0; }
+  .header-logo.der { margin-left: auto; }
+  .header-text { flex: 1; text-align: center; }
+  .header-text h1 { font-size: 16px; font-weight: 700; color: var(--azul); }
+  .header-text p { font-size: 11.5px; opacity: .8; font-family: 'IBM Plex Mono', monospace; margin-top: 2px; }
+  .header-badge { background: rgba(0,48,135,.08); border: 1px solid rgba(0,48,135,.2); padding: 4px 12px; border-radius: 20px; font-size: 11px; font-family: 'IBM Plex Mono', monospace; white-space: nowrap; color: var(--azul); font-weight: 600; }
+  .btn-back {
+    background: #f0f2f8; border: 1.5px solid var(--gris-claro); color: var(--azul);
+    padding: 8px 16px; border-radius: 6px; font-weight: 600; cursor: pointer;
+    font-family: 'IBM Plex Sans', sans-serif; font-size: 13px; transition: all .2s;
+    white-space: nowrap; display: flex; align-items: center; gap: 6px;
+  }
+  .btn-back:hover { background: #e8f0fe; border-color: var(--azul); }
+
+  /* LAYOUT */
+  .container { max-width: 1100px; margin: 0 auto; padding: 28px 24px 64px; }
+
+  /* CARD */
+  .card { background: white; border-radius: 12px; box-shadow: var(--sombra); margin-bottom: 24px; position: relative; z-index: 10; }
+  .card-header { background: linear-gradient(135deg, var(--azul) 0%, var(--azul-claro) 100%); color: white; padding: 14px 22px; display: flex; align-items: center; gap: 12px; border-top-left-radius: 12px; border-top-right-radius: 12px; }
+  .card-header .icon { width: 30px; height: 30px; background: rgba(255,255,255,.2); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 15px; }
+  .card-header h2 { font-size: 13px; font-weight: 600; letter-spacing: .5px; text-transform: uppercase; }
+  .card-body { padding: 22px; }
+
+  /* FIELDS */
+  .field-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field.full { grid-column: 1 / -1; }
+  label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .8px; color: var(--gris-medio); }
+  label .req { color: var(--rojo); margin-left: 2px; }
+
+  input[type="text"], input[type="date"], input[type="number"], select {
+    border: 2px solid var(--gris-claro); border-radius: 8px; padding: 10px 14px;
+    font-family: 'IBM Plex Sans', sans-serif; font-size: 14px; color: var(--gris-oscuro);
+    background: white; transition: border-color .2s, box-shadow .2s; width: 100%;
+  }
+  input:focus, select:focus { outline: none; border-color: var(--azul); box-shadow: 0 0 0 3px rgba(0,48,135,.1); }
+
+  /* AUTOCOMPLETE */
+  .autocomplete-wrap { position: relative; }
+  .autocomplete-list {
+    position: absolute; top: calc(100% + 2px); left: 0; right: 0;
+    background: white; border: 2px solid var(--azul); border-radius: 8px;
+    z-index: 9999; max-height: 200px; overflow-y: auto;
+    box-shadow: 0 8px 24px rgba(0,48,135,.15); display: none;
+  }
+  .autocomplete-list.open { display: block; }
+  .autocomplete-item { padding: 9px 14px; font-size: 13px; cursor: pointer; border-bottom: 1px solid var(--gris-claro); transition: background .1s; }
+  .autocomplete-item:last-child { border-bottom: none; }
+  .autocomplete-item:hover, .autocomplete-item.active { background: #eef1ff; color: var(--azul); font-weight: 500; }
+
+  /* TABLA TUTORES */
+  .tutors-section { overflow-x: auto; overflow-y: visible; }
+  .tutors-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .tutors-table thead tr { background: var(--azul); color: white; }
+  .tutors-table thead th { padding: 9px 8px; text-align: center; font-weight: 600; font-size: 11px; letter-spacing: .3px; border: 1px solid rgba(255,255,255,.15); white-space: nowrap; }
+  .tutors-table thead th.left { text-align: left; }
+  .tutors-table tbody tr { transition: background .1s; }
+  .tutors-table tbody tr:nth-child(even) { background: #f5f7ff; }
+  .tutors-table tbody tr:hover { background: #eef1ff; }
+  .tutors-table td { padding: 5px 7px; border: 1px solid #dde2f0; vertical-align: middle; }
+  .tutors-table td.num { text-align: center; font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--gris-medio); width: 36px; }
+  .tutors-table td .autocomplete-wrap input,
+  .tutors-table input { border: 1px solid transparent; border-radius: 4px; padding: 5px 7px; font-size: 13px; width: 100%; background: transparent; transition: all .15s; }
+  .tutors-table td .autocomplete-wrap input:focus,
+  .tutors-table input:focus { background: white; border-color: var(--azul-claro); box-shadow: 0 0 0 2px rgba(0,85,179,.15); outline: none; }
+  .tutors-table input[type="number"] { text-align: center; width: 100%; padding: 5px; }
+  .tutors-table td.total-cell { text-align: center; font-family: 'IBM Plex Mono', monospace; font-weight: 600; color: var(--azul); font-size: 13px; }
+  .totals-row td { background: var(--azul) !important; color: white; font-weight: 700; text-align: center; font-family: 'IBM Plex Mono', monospace; padding: 8px; }
+
+  /* Select día en tabla */
+  .tutors-table select { border: 1px solid transparent; border-radius: 4px; padding: 5px 6px; font-size: 12px; width: 100%; background: transparent; transition: all .15s; color: var(--gris-oscuro); }
+  .tutors-table select:focus { background: white; border-color: var(--azul-claro); box-shadow: 0 0 0 2px rgba(0,85,179,.15); outline: none; }
+
+  /* ACTIONS */
+  .actions { display: flex; gap: 12px; flex-wrap: wrap; padding: 22px; background: white; border-radius: 12px; box-shadow: var(--sombra); align-items: center; position: relative; z-index: 1; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 20px; border-radius: 8px; font-family: 'IBM Plex Sans', sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; border: none; transition: all .2s; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn-primary { background: var(--azul); color: white; }
+  .btn-primary:hover:not(:disabled) { background: var(--azul-claro); transform: translateY(-1px); box-shadow: 0 4px 16px rgba(0,48,135,.3); }
+  .btn-outline { background: white; color: var(--azul); border: 2px solid var(--azul); }
+  .btn-outline:hover:not(:disabled) { background: var(--azul); color: white; }
+  .btn-green { background: var(--verde); color: white; }
+  .btn-green:hover:not(:disabled) { background: #006d33; transform: translateY(-1px); box-shadow: 0 4px 16px rgba(0,132,61,.3); }
+
+  /* STATUS */
+  #status-bar { margin-top: 14px; padding: 12px 16px; border-radius: 8px; font-size: 13px; display: none; align-items: center; gap: 10px; }
+  #status-bar.info { background: #dbeafe; color: #1e3a8a; display: flex; }
+  #status-bar.success { background: #d1fae5; color: #065f46; display: flex; }
+  #status-bar.error { background: #fee2e2; color: #991b1b; display: flex; }
+  .spinner { width: 16px; height: 16px; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; flex-shrink: 0; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* PROGRESS */
+  .progress-wrap { margin-bottom: 12px; }
+  .progress-bar-bg { height: 4px; background: var(--gris-claro); border-radius: 4px; overflow: hidden; }
+  .progress-bar-fill { height: 100%; background: linear-gradient(90deg, var(--azul), var(--azul-claro)); border-radius: 4px; transition: width .4s ease; width: 0%; }
+  .progress-label { font-size: 11px; color: var(--gris-medio); font-family: 'IBM Plex Mono', monospace; margin-top: 4px; }
+
+  /* MODAL */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 1000; align-items: center; justify-content: center; }
+  .modal-overlay.active { display: flex; }
+  .modal { background: white; border-radius: 16px; padding: 32px; max-width: 480px; width: 90%; box-shadow: 0 24px 80px rgba(0,0,0,.25); text-align: center; }
+  .modal .icon-big { font-size: 48px; margin-bottom: 16px; }
+  .modal h3 { font-size: 20px; font-weight: 700; margin-bottom: 8px; color: var(--azul); }
+  .modal p { font-size: 14px; color: var(--gris-medio); line-height: 1.6; }
+  .modal .modal-actions { margin-top: 24px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .modal a.btn { text-decoration: none; }
+
+  @media (max-width: 768px) {
+    .field-grid { grid-template-columns: 1fr; }
+    .actions { flex-direction: column; }
+    .btn { width: 100%; justify-content: center; }
+    .header-logo { height: 38px; }
+    .header-inner { flex-wrap: wrap; justify-content: center; }
+    .header-text { text-align: center; width: 100%; order: 3; margin-top: 10px; }
+    .btn-back { order: 1; }
+    .header-logo.der { order: 2; }
+  }
+
+  /* VISTA DE IMPRESIÓN */
+  #print-frame { display: none; }
+  @media print { body > *:not(#print-frame) { display: none !important; } #print-frame { display: block !important; width: 100%; border: none; } }
+</style>
+</head>
+<body>
+
+<!-- Config fija oculta -->
+<input type="hidden" id="sheet-url" value="https://script.google.com/macros/s/AKfycby22ByKpgGBf5Xqx1Fe31U3PATQVdYT-CCmjjXMOmpFeFbM0piOscSl1fNeO5BYI7pM/exec">
+<input type="hidden" id="drive-folder" value="1xEN4qVjedqO8a338nvp3VDWMLgFrVNri">
+
+<header>
+  <div class="header-inner">
+    <button class="btn-back" onclick="window.location.href='./'">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+      Volver al menú
+    </button>
+    <img src="https://raw.githubusercontent.com/DA-itd/web/main/LOGO_tecnm.jpg" class="header-logo izq" alt="TecNM" onerror="this.remove()" />
+    <div class="header-text">
+      <h1>Instituto Tecnológico de Durango</h1>
+      <p>ITD-AC-PO-04-03 · Reporte de Coordinador de Tutoría Departamental</p>
+    </div>
+    <div class="header-badge">Rev. 1</div>
+    <img src="https://raw.githubusercontent.com/DA-itd/web/main/logo%20sgi.png" class="header-logo der" alt="SGI" onerror="this.remove()" />
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- DATOS GENERALES -->
+  <div class="card">
+    <div class="card-header">
+      <div class="icon">📋</div>
+      <h2>Datos Generales del Período</h2>
+    </div>
+    <div class="card-body">
+      <div class="field-grid">
+
+        <div class="field">
+          <label>Departamento <span class="req">*</span></label>
+          <select id="departamento">
+            <option value="">— Seleccionar —</option>
+            <option>Sistemas y Computación</option>
+            <option>Ciencias Económico-Administrativas</option>
+            <option>Metal-Mecánica</option>
+            <option>Ingeniería Química-Bioquímica</option>
+            <option>Ciencias Básicas</option>
+            <option>Ciencias de la Tierra</option>
+            <option>Eléctrica Electrónica</option>
+            <option>Ingeniería Industrial</option>
+            <option>Desarrollo Académico</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>Período <span class="req">*</span></label>
+          <select id="periodo">
+            <option value="">— Seleccionar —</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>Carrera <span class="req">*</span></label>
+          <select id="carrera">
+            <option value="">— Seleccionar —</option>
+            <option>Ingeniería en Inteligencia Artificial</option>
+            <option>Ingeniería en Semiconductores</option>
+            <option>Ingeniería Mecatrónica</option>
+            <option>Ingeniería en Sistemas Computacionales</option>
+            <option>Ingeniería Eléctrica</option>
+            <option>Ingeniería Mecánica</option>
+            <option>Ingeniería Informática</option>
+            <option>Ingeniería Electrónica</option>
+            <option>Ingeniería Bioquímica</option>
+            <option>Tecnologías de la Información</option>
+            <option>Ingeniería Biomédica</option>
+            <option>Ingeniería Química</option>
+            <option>Licenciatura en Administración</option>
+            <option>Arquitectura</option>
+            <option>Ingeniería Industrial</option>
+            <option>Ingeniería en Gestión Empresarial</option>
+            <option>Ingeniería Civil</option>
+            <option>Ingeniería Logística</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>Nombre del Coordinador de Tutoría <span class="req">*</span></label>
+          <div class="autocomplete-wrap">
+            <input type="text" id="coordinador" placeholder="Escribir para buscar…" autocomplete="off">
+            <div class="autocomplete-list" id="ac-coordinador"></div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Fecha de Entrega <span class="req">*</span></label>
+          <input type="date" id="fecha-entrega">
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- TABLA TUTORES -->
+  <div class="card">
+    <div class="card-header">
+      <div class="icon">👥</div>
+      <h2>Relación de Tutores y Control de Tutorías</h2>
+    </div>
+    <div class="card-body">
+      <div class="tutors-section">
+        <table class="tutors-table" id="tutors-table">
+          <thead>
+            <tr>
+              <th rowspan="2" style="width:36px">No.</th>
+              <th rowspan="2" class="left" style="min-width:220px">Nombre del Tutor</th>
+              <th colspan="3">No. de Tutorados</th>
+              <th colspan="4">Control Tutorías</th>
+            </tr>
+            <tr>
+              <th style="width:50px">Hombres</th><th style="width:50px">Mujeres</th><th style="width:50px">Total</th>
+              <th style="min-width:90px">Día</th>
+              <th style="min-width:80px">Hora Inicio</th>
+              <th style="min-width:80px">Hora Fin</th>
+              <th>Lugar</th>
+            </tr>
+          </thead>
+          <tbody id="tutors-tbody"></tbody>
+          <tfoot>
+            <tr class="totals-row">
+              <td colspan="2">TOTALES</td>
+              <td id="tot-h">0</td><td id="tot-m">0</td><td id="tot-general">0</td>
+              <td colspan="4">—</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- FIRMAS -->
+  <div class="card">
+    <div class="card-header">
+      <div class="icon">✍️</div>
+      <h2>Firmas de Autorización</h2>
+    </div>
+    <div class="card-body">
+      <div class="field-grid">
+        <div class="field">
+          <label>Jefe(a) de Departamento <span class="req">*</span></label>
+          <div class="autocomplete-wrap">
+            <input type="text" id="firma-jefe-dpto" placeholder="Escribir para buscar…" autocomplete="off">
+            <div class="autocomplete-list" id="ac-jefe-dpto"></div>
+          </div>
+        </div>
+        <div class="field">
+          <label>Jefe(a) de Desarrollo Académico <span class="req">*</span></label>
+          <div class="autocomplete-wrap">
+            <input type="text" id="firma-jefe-da" placeholder="Escribir para buscar…" autocomplete="off">
+            <div class="autocomplete-list" id="ac-jefe-da"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ACCIONES -->
+  <div class="actions">
+    <div style="flex:1;min-width:200px">
+      <div class="progress-wrap" id="progress-wrap" style="display:none">
+        <div class="progress-bar-bg"><div class="progress-bar-fill" id="progress-fill"></div></div>
+        <div class="progress-label" id="progress-label">Procesando…</div>
+      </div>
+      <div id="status-bar"></div>
+    </div>
+    <button class="btn btn-outline" onclick="clearForm()">🗑 Limpiar</button>
+    <button class="btn btn-green" onclick="submitForm()" id="btn-submit">
+      💾 GUARDAR
+    </button>
+  </div>
+
+</div>
+
+<!-- MODAL ÉXITO -->
+<div class="modal-overlay" id="success-modal">
+  <div class="modal">
+    <div class="icon-big">✅</div>
+    <h3>¡Guardado con éxito!</h3>
+    <p id="modal-msg">Los datos fueron guardados correctamente en Google Sheets.</p>
+    <div class="modal-actions">
+      <button class="btn btn-primary" onclick="imprimirPDF()">🖨 Imprimir PDF</button>
+      <button class="btn btn-danger" onclick="window.location.href='./'">🚪 Salir al menú</button>
+      <button class="btn btn-outline" onclick="cerrarYLimpiar()">Cerrar mensaje</button>
+    </div>
+  </div>
+</div>
+
+<!-- iframe oculto para impresión -->
+<iframe id="print-frame" style="position:absolute;width:1px;height:1px;opacity:0;z-index:-9999;pointer-events:none;"></iframe>
+
+<script>
+// ── CONFIGURACIÓN ──
+const SHEET_URL   = document.getElementById('sheet-url').value;
+const DRIVE_FOLDER = document.getElementById('drive-folder').value;
+
+// ── LOGOS (Base64 para Google Drive App Script) ──
+let _logo1Base64 = null;
+let _logoSgiBase64 = null;
+
+async function toBase64(url) {
+  try {
+    const r = await fetch(url);
+    const b = await r.blob();
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result);
+      reader.readAsDataURL(b);
+    });
+  } catch(e) {
+    return url;
+  }
+}
+
+// ── LISTA DE DOCENTES (cargada desde Google Sheets) ──
+let listaDocentes = [];
+
+async function cargarDocentes() {
+  try {
+    const url = SHEET_URL + '?action=docentes';
+    const resp = await fetch(url);
+    if (resp.ok) {
+      const json = await resp.json();
+      if (json.docentes) listaDocentes = json.docentes;
+    }
+  } catch(e) {}
+}
+
+// ── PERÍODO: solo los dos períodos del año en curso (dinámico) ──
+function buildPeriodos() {
+  const sel  = document.getElementById('periodo');
+  const year = new Date().getFullYear();
+  ['ENE-JUN', 'AGO-DIC'].forEach(p => {
+    const opt = document.createElement('option');
+    opt.value = `${p} ${year}`;
+    opt.textContent = `${p} ${year}`;
+    sel.appendChild(opt);
+  });
+}
+
+// ── HELPER: normalizar texto sin acentos para búsqueda ──
+function sinAcentos(str) {
+  return str.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+// ── AUTOCOMPLETE GENÉRICO ──
+function setupAutocomplete(inputId, listId, getItems) {
+  const input = document.getElementById(inputId);
+  const list  = document.getElementById(listId);
+  let activeIdx = -1;
+
+  function renderList(items) {
+    list.innerHTML = '';
+    activeIdx = -1;
+    if (!items.length) { list.classList.remove('open'); return; }
+    items.slice(0, 12).forEach((item, i) => {
+      const div = document.createElement('div');
+      div.className = 'autocomplete-item';
+      div.textContent = item;
+      div.addEventListener('mousedown', e => { e.preventDefault(); input.value = item; list.classList.remove('open'); });
+      list.appendChild(div);
+    });
+    list.classList.add('open');
+  }
+
+  input.addEventListener('input', () => {
+    const q = sinAcentos(input.value.trim());
+    if (!q) { list.classList.remove('open'); return; }
+    const items = getItems().filter(d => sinAcentos(d).includes(q));
+    renderList(items);
+  });
+
+  input.addEventListener('focus', () => {
+    const q = sinAcentos(input.value.trim());
+    if (q) {
+      const items = getItems().filter(d => sinAcentos(d).includes(q));
+      renderList(items);
+    }
+  });
+
+  input.addEventListener('keydown', e => {
+    const items = list.querySelectorAll('.autocomplete-item');
+    if (e.key === 'ArrowDown') { activeIdx = Math.min(activeIdx + 1, items.length - 1); }
+    else if (e.key === 'ArrowUp') { activeIdx = Math.max(activeIdx - 1, 0); }
+    else if (e.key === 'Enter' && activeIdx >= 0) { e.preventDefault(); input.value = items[activeIdx].textContent; list.classList.remove('open'); return; }
+    else if (e.key === 'Escape') { list.classList.remove('open'); return; }
+    items.forEach((el, i) => el.classList.toggle('active', i === activeIdx));
+  });
+
+  document.addEventListener('click', e => { if (!input.contains(e.target) && !list.contains(e.target)) list.classList.remove('open'); });
+}
+
+function initAutocoordinador() {
+  setupAutocomplete('coordinador', 'ac-coordinador', () => listaDocentes);
+}
+
+function initFirmas() {
+  setupAutocomplete('firma-jefe-dpto', 'ac-jefe-dpto', () => listaDocentes);
+  setupAutocomplete('firma-jefe-da',   'ac-jefe-da',   () => listaDocentes);
+}
+
+// ── TABLA 20 FILAS ──
+function buildTable() {
+  const tbody = document.getElementById('tutors-tbody');
+  const dias  = ['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+
+  const horas = [];
+  for (let h = 7; h <= 20; h++) {
+    horas.push(`${h}:00`);
+    if (h < 20) horas.push(`${h}:30`);
+  }
+  const horaOpts = horas.map(h => `<option value="${h}">${h}</option>`).join('');
+  const diaOpts  = dias.map(d => `<option value="${d}">${d}</option>`).join('');
+
+  for (let i = 1; i <= 20; i++) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="num">${i}</td>
+      <td>
+        <div class="autocomplete-wrap" style="position:relative">
+          <input type="text" placeholder="Apellido(s), Nombre(s)" data-row="${i}" data-col="nombre" autocomplete="off">
+          <div class="autocomplete-list" id="ac-tutor-${i}"></div>
+        </div>
+      </td>
+      <td style="text-align:center">
+        <input type="number" min="0" placeholder="0" data-row="${i}" data-col="h" oninput="updateTotals()">
+      </td>
+      <td style="text-align:center">
+        <input type="number" min="0" placeholder="0" data-row="${i}" data-col="m" oninput="updateTotals()">
+      </td>
+      <td style="text-align:center; font-weight:bold; color:var(--azul)" id="total-row-${i}">0</td>
+      <td>
+        <select data-row="${i}" data-col="dia">
+          <option value="">—</option>
+          ${diaOpts}
+        </select>
+      </td>
+      <td>
+        <select data-row="${i}" data-col="hora-ini" style="min-width:68px">
+          <option value="">—</option>
+          ${horaOpts}
+        </select>
+      </td>
+      <td>
+        <select data-row="${i}" data-col="hora-fin" style="min-width:68px">
+          <option value="">—</option>
+          ${horaOpts}
+        </select>
+      </td>
+      <td><input type="text" placeholder="Cubículo…" data-row="${i}" data-col="lugar"></td>
+    `;
+    tbody.appendChild(tr);
+
+    const inputEl = tr.querySelector(`[data-row="${i}"][data-col="nombre"]`);
+    inputEl.id = `tutor-nombre-${i}`;
+    setupAutocomplete(`tutor-nombre-${i}`, `ac-tutor-${i}`, () => listaDocentes);
+  }
+  updateTotals();
+}
+
+function updateTotals() {
+  let totH = 0, totM = 0;
+  for (let i = 1; i <= 20; i++) {
+    const h = parseInt(document.querySelector(`[data-row="${i}"][data-col="h"]`).value) || 0;
+    const m = parseInt(document.querySelector(`[data-row="${i}"][data-col="m"]`).value) || 0;
+    const rowTotal = h + m;
+    document.getElementById(`total-row-${i}`).textContent = rowTotal > 0 ? rowTotal : '0';
+    totH += h;
+    totM += m;
+  }
+  document.getElementById('tot-h').textContent = totH;
+  document.getElementById('tot-m').textContent = totM;
+  document.getElementById('tot-general').textContent = totH + totM;
+}
+
+// ── COLLECT DATA ──
+function collectData() {
+  const tutores = [];
+  for (let i = 1; i <= 20; i++) {
+    const nombre   = document.querySelector(`[data-row="${i}"][data-col="nombre"]`).value.trim();
+    const h        = parseInt(document.querySelector(`[data-row="${i}"][data-col="h"]`).value) || 0;
+    const m        = parseInt(document.querySelector(`[data-row="${i}"][data-col="m"]`).value) || 0;
+    const dia      = document.querySelector(`[data-row="${i}"][data-col="dia"]`).value;
+    const horaIni  = document.querySelector(`[data-row="${i}"][data-col="hora-ini"]`).value;
+    const horaFin  = document.querySelector(`[data-row="${i}"][data-col="hora-fin"]`).value;
+    const hora     = horaIni && horaFin ? `${horaIni} - ${horaFin}` : (horaIni || horaFin || '');
+    const lugar    = document.querySelector(`[data-row="${i}"][data-col="lugar"]`).value.trim();
+    tutores.push({ no: i, nombre, hombres: h, mujeres: m, total: h + m, dia, hora, lugar });
+  }
+  return {
+    departamento:  document.getElementById('departamento').value,
+    periodo:       document.getElementById('periodo').value,
+    carrera:       document.getElementById('carrera').value,
+    coordinador:   document.getElementById('coordinador').value.trim(),
+    fechaEntrega:  document.getElementById('fecha-entrega').value,
+    firmJefeDpto:  document.getElementById('firma-jefe-dpto').value.trim(),
+    firmJefeDA:    document.getElementById('firma-jefe-da').value.trim(),
+    tutores,
+    totalHombres:  parseInt(document.getElementById('tot-h').textContent) || 0,
+    totalMujeres:  parseInt(document.getElementById('tot-m').textContent) || 0,
+    totalGeneral:  parseInt(document.getElementById('tot-general').textContent) || 0,
+    timestamp:     new Date().toISOString(),
+    driveFolder:   DRIVE_FOLDER,
+    logo1Base64:   _logo1Base64,
+    logoSGIBase64: _logoSgiBase64
+  };
+}
+
+function validateData(d) {
+  if (!d.departamento) return 'El campo Departamento es requerido.';
+  if (!d.periodo)      return 'El campo Período es requerido.';
+  if (!d.carrera)      return 'El campo Carrera es requerido.';
+  if (!d.coordinador)  return 'El campo Nombre del Coordinador es requerido.';
+  if (!d.fechaEntrega) return 'La Fecha de Entrega es requerida.';
+  return null;
+}
+
+// ── STATUS / PROGRESS ──
+function showStatus(msg, type = 'info', spinner = false) {
+  const bar = document.getElementById('status-bar');
+  bar.className = type;
+  bar.innerHTML = (spinner ? '<div class="spinner"></div>' : '') + msg;
+}
+function setProgress(pct, label) {
+  document.getElementById('progress-wrap').style.display = 'block';
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('progress-label').textContent = label;
+}
+function hideProgress() { document.getElementById('progress-wrap').style.display = 'none'; }
+
+let _lastData = null;
+
+// ── SUBMIT ──
+async function submitForm() {
+  const data = collectData();
+  const err  = validateData(data);
+  if (err) { showStatus('⚠ ' + err, 'error'); return; }
+
+  data.html = buildPrintHTML(data);
+
+  const btn = document.getElementById('btn-submit');
+  btn.disabled = true;
+  try {
+    setProgress(20, 'Procesando.');
+    showStatus('Procesando.', 'info', true);
+
+    // Enviar con la acción específica para coordinadores
+    const response = await fetch(SHEET_URL, {
+      method: 'POST',
+      mode: 'cors', // <--- CAMBIAR 'no-cors' por 'cors'
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // <--- CAMBIAR a 'text/plain' para que Google lo acepte
+      body: JSON.stringify(data), // Enviamos el JSON directo porque tu code.gs de coordinadores lo lee así
+    });
+    
+    // Validar si el servidor respondió con error
+    if (response) {
+      const resJson = await response.json();
+      if (resJson.status === 'error') {
+        throw new Error(resJson.message);
+      }
+    }
+
+    setProgress(100, 'Procesando.');
+    showStatus('Procesando.', 'success');
+
+    _lastData = data;
+    clearFormSilent();
+    document.getElementById('modal-msg').textContent = 'Tus datos se enviaron y el formulario se ha limpiado correctamente.';
+    document.getElementById('success-modal').classList.add('active');
+    setTimeout(hideProgress, 2000);
+  } catch(e) {
+    hideProgress();
+    showStatus('✗ Error de conexión: ' + e.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// ── IMPRIMIR PDF ──
+function imprimirPDF() {
+  if (!_lastData) return;
+  const html = buildPrintHTML(_lastData);
+  const frame = document.getElementById('print-frame');
+  frame.srcdoc = html;
+  frame.onload = () => {
+    frame.contentWindow.focus();
+    frame.contentWindow.print();
+  };
+}
+
+// ── CERRAR MODAL Y LIMPIAR ──
+function cerrarYLimpiar() {
+  document.getElementById('success-modal').classList.remove('active');
+  _lastData = null;
+  clearFormSilent();
+}
+
+// Limpiar sin confirmar (post-envío)
+function clearFormSilent() {
+  ['departamento','periodo','carrera','fecha-entrega'].forEach(id => document.getElementById(id).value = '');
+  ['coordinador','firma-jefe-dpto','firma-jefe-da'].forEach(id => document.getElementById(id).value = '');
+  for (let i = 1; i <= 20; i++) {
+    const nombreEl = document.querySelector(`[data-row="${i}"][data-col="nombre"]`);
+    if (nombreEl) nombreEl.value = '';
+    const hEl = document.querySelector(`[data-row="${i}"][data-col="h"]`);
+    const mEl = document.querySelector(`[data-row="${i}"][data-col="m"]`);
+    if (hEl) hEl.value = '';
+    if (mEl) mEl.value = '';
+    ['dia','hora-ini','hora-fin'].forEach(col => {
+      const el = document.querySelector(`[data-row="${i}"][data-col="${col}"]`);
+      if (el) el.value = '';
+    });
+    const lugarEl = document.querySelector(`[data-row="${i}"][data-col="lugar"]`);
+    if (lugarEl) lugarEl.value = '';
+  }
+  updateTotals();
+
+  document.getElementById('status-bar').className = '';
+  document.getElementById('status-bar').innerHTML = '';
+  document.getElementById('fecha-entrega').value = new Date().toISOString().split('T')[0];
+}
+
+// ── HTML PARA IMPRESIÓN ──
+function buildPrintHTML(d) {
+  const totH = d.totalHombres || 0;
+  const totM = d.totalMujeres || 0;
+  const fecha = d.fechaEntrega
+    ? new Date(d.fechaEntrega + 'T12:00:00').toLocaleDateString('es-MX', { year:'numeric', month:'long', day:'numeric' })
+    : '';
+
+  let filasHtml = '';
+  (d.tutores || []).forEach((t, idx) => {
+    const nombre = t.nombre || '';
+    const horaParts = (t.hora || '').split('-').map(s => s.trim());
+    const horaIni = horaParts[0] || '';
+    const horaFin = horaParts[1] || '';
+    const horaCompleta = (horaIni && horaFin) ? `${horaIni} a ${horaFin}` : (horaIni || horaFin || '');
+    
+    const numH = (nombre && t.hombres > 0) ? t.hombres : '';
+    const numM = (nombre && t.mujeres > 0) ? t.mujeres : '';
+    const numTotal = (nombre && t.total > 0) ? t.total : '';
+    
+    filasHtml += `<tr>
+      <td style="text-align:center; color:#8596A6; font-weight:bold;">${idx+1}</td>
+      <td style="font-size:8pt;">${nombre}</td>
+      <td style="text-align:center">${numH}</td>
+      <td style="text-align:center">${numM}</td>
+      <td style="text-align:center; font-weight:bold">${numTotal}</td>
+      <td style="text-align:center">${nombre ? (t.dia || '') : ''}</td>
+      <td style="text-align:center">${nombre ? horaCompleta : ''}</td>
+      <td>${nombre ? (t.lugar || '') : ''}</td>
+    </tr>`;
+  });
+
+  const logo1 = _logo1Base64 || 'https://raw.githubusercontent.com/DA-itd/web/main/LOGO_tecnm.jpg';
+  const logoSGI = _logoSgiBase64 || 'https://raw.githubusercontent.com/DA-itd/web/main/logo%20sgi.png';
+
+  return `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8">
+<style>
+  @page { size: letter portrait; margin: 1cm 1.5cm; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family: Arial, sans-serif; font-size: 9pt; color:#000; display: flex; flex-direction: column; min-height: 98vh; margin: 0; }
+  .content-wrapper { flex: 1 0 auto; }
+  .iso-hdr { width:100%; border-collapse:collapse; margin-bottom:12px; text-align:center; }
+  .iso-hdr td { border:1px solid #000; padding:6px; vertical-align:middle; }
+  table.datos { width:100%; border-collapse:collapse; margin-bottom:12px; font-size:8.5pt; }
+  table.datos td { border:1px solid #888; padding:4px 6px; }
+  table.datos .lbl { font-weight:bold; width:22%; white-space:nowrap; }
+  table.tutores { width:100%; border-collapse:collapse; font-size:8pt; margin-bottom:10px; }
+  table.tutores th { background:#ffffff; color:#8596A6; padding:4px 3px; text-align:center; border:1px solid #4365A1; font-size:8pt; font-weight:bold; }
+  table.tutores td { border:1px solid #888; padding:3.5px 4px; }
+  .totals-row td { background:transparent!important; color:black; font-weight:bold; text-align:center; padding:4px; font-size:8pt; border:1px solid #000; }
+  .firmas-container { margin-top:auto; page-break-inside:avoid; padding-top: 20px; }
+  .firmas { display:flex; justify-content:space-between; gap:16px; }
+  .firma-box { text-align:center; flex:1; }
+  .firma-line { border-top:1px solid #000; padding-top:4px; font-size:7.5pt; margin-top:38px; }
+  .firma-name { font-weight:bold; font-size:8pt; margin-top:2px; }
+  .sello-box  { min-height:52px; display:flex; align-items:center; justify-content:center; font-size:9pt; color:#333; font-weight:bold; margin-top:38px; width:100%; }
+  .footer-doc { text-align:right; font-size:7pt; color:#888; margin-top:6px; border-top:1px solid #ddd; padding-top:3px; }
+</style></head><body>
+
+<div class="content-wrapper">
+<table class="iso-hdr">
+  <tr>
+    <td style="width:20%;"><img src="${logo1}" alt="TecNM" style="height:60px;object-fit:contain"></td>
+    <td style="width:60%;font-size:12pt;font-weight:bold;">INSTITUTO TECNOLÓGICO DE DURANGO</td>
+    <td style="width:20%;"><img src="${logoSGI}" alt="SGI" style="height:85px;object-fit:contain"></td>
+  </tr>
+  <tr>
+    <td style="font-weight:bold;font-size:10pt;">ITD-AC-PO-04-03</td>
+    <td style="font-size:9pt;">Formato de Reporte de Coordinador de Tutoría Departamental<br>Referencia a la Norma ISO 9001:2015 8.5.1, 8.7, 9.1.1, 9.1.3</td>
+    <td style="font-weight:bold;font-size:10pt;">Revisión: 1</td>
+  </tr>
+</table>
+
+<table class="datos">
+  <tr>
+    <td class="lbl">DEPARTAMENTO:</td><td>${d.departamento}</td>
+    <td class="lbl">PERÍODO:</td><td>${d.periodo}</td>
+  </tr>
+  <tr>
+    <td class="lbl">CARRERA:</td><td colspan="3">${d.carrera}</td>
+  </tr>
+  <tr>
+    <td class="lbl">COORDINADOR DE TUTORÍA:</td><td>${d.coordinador}</td>
+    <td class="lbl">FECHA DE ENTREGA:</td><td>${fecha}</td>
+  </tr>
+</table>
+
+<table class="tutores">
+  <thead>
+    <tr>
+      <th rowspan="2" style="width:22px">No.</th>
+      <th rowspan="2" style="text-align:left;min-width:150px">Nombre del Tutor</th>
+      <th colspan="3">No. de Tutorados</th>
+      <th colspan="3">Control de Tutorías</th>
+    </tr>
+    <tr>
+      <th style="width:34px">H</th>
+      <th style="width:34px">M</th>
+      <th style="width:34px">Total</th>
+      <th style="width:80px">Día</th>
+      <th style="width:100px">Hora</th>
+      <th>Lugar</th>
+    </tr>
+  </thead>
+  <tbody>${filasHtml}</tbody>
+  <tfoot>
+    <tr class="totals-row">
+      <td colspan="2">TOTALES</td>
+      <td>${totH}</td><td>${totM}</td><td>${totH + totM}</td>
+      <td colspan="3">—</td>
+    </tr>
+  </tfoot>
+</table>
+</div>
+
+<div class="firmas-container">
+  <div class="firmas">
+    <div class="firma-box">
+      <div class="firma-line">NOMBRE Y FIRMA</div>
+      <div class="firma-name">${d.firmJefeDpto || '___________________________'}</div>
+      <div style="font-size:7pt;color:#555;margin-top:2px">JEFE(A) DE DEPARTAMENTO</div>
+    </div>
+    <div class="firma-box">
+      <div class="sello-box">SELLO</div>
+    </div>
+    <div class="firma-box">
+      <div class="firma-line">NOMBRE Y FIRMA</div>
+      <div class="firma-name">${d.firmJefeDA || '___________________________'}</div>
+      <div style="font-size:7pt;color:#555;margin-top:2px">JEFE(A) DE DESARROLLO ACADÉMICO</div>
+    </div>
+  </div>
+</div>
+
+<div class="footer-doc">ITD-AC-PO-04-03 Rev.1 &nbsp;|&nbsp; ${d.coordinador} &nbsp;|&nbsp; ${d.periodo} &nbsp;|&nbsp; Página 1 de 1</div>
+</body></html>`;
+}
+
+// ── CLEAR (botón manual) ──
+function clearForm() {
+  if (!confirm('¿Limpiar todos los campos?')) return;
+  clearFormSilent();
+}
+
+// ── INIT ──
+document.addEventListener('DOMContentLoaded', async () => {
+  buildPeriodos();
+  buildTable();
+  initAutocoordinador();
+  initFirmas();
+  document.getElementById('fecha-entrega').value = new Date().toISOString().split('T')[0];
+  
+  toBase64('https://raw.githubusercontent.com/DA-itd/web/main/LOGO_tecnm.jpg').then(r => _logo1Base64 = r);
+  toBase64('https://raw.githubusercontent.com/DA-itd/web/main/logo%20sgi.png').then(r => _logoSgiBase64 = r);
+
+  await cargarDocentes();
+});
+</script>
+</body>
+</html>

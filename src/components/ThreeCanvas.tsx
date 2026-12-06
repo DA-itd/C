@@ -18,72 +18,133 @@ const TZ = -1.6;
 const BASE_COLOR = 0x8a92a0;
 
 // Cuánto se baja la escena (plataforma + columnas) dentro del cuadro.
-const LOWER = 0;
+const LOWER = 1.0;
 
 // Profundidad de la pared de fondo.
 const WALL_Z = -7.5;
 
 const COLUMN_RADIUS = 0.6;
 
+const COLUMN_TEXT_BY_ID: Record<string, string> = {
+  tutorias: 'TUTORÍAS',
+  actualizacion: 'ACT DOCENTE',
+  siape: 'SIAPE-ITD'
+};
+
 /**
- * Genera una textura procedural nítida con el título vertical centrado en la cara
- * frontal del cilindro blanco de cada columna.
+ * Genera y actualiza una textura procedural nítida con tipografía futurista en negritas,
+ * azul fuerte y sombra sutil en posición vertical dentro de cada columna blanca.
  */
-function createColumnLabelTexture(service: Service, maxAnisotropy: number): THREE.CanvasTexture {
+function createColumnLabelTexture(service: Service, colHeight: number, maxAnisotropy: number) {
   const w = 1024;
   const circumference = 2 * Math.PI * COLUMN_RADIUS;
-  const h = Math.round(w * (service.height / circumference));
+  const h = Math.round(w * (colHeight / circumference));
 
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d')!;
 
-  // Fondo blanco limpio de la columna
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, w, h);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAnisotropy;
 
-  const colorHex = hex(service.color);
-  const centerX = w / 2; // u = 0.5 -> cara frontal (+Z) tras rotar el cilindro Math.PI
-  const centerY = h / 2;
+  function renderText() {
+    // Fondo blanco limpio de la columna
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, w, h);
 
-  // Franja vertical sutil de acento institucional en la cara frontal
-  const barW = 10;
-  ctx.fillStyle = colorHex;
-  ctx.globalAlpha = 0.16;
-  ctx.fillRect(centerX - 66, h * 0.08, barW, h * 0.84);
-  ctx.globalAlpha = 1;
+    const colorHex = hex(service.color);
+    const centerX = w / 2; // u = 0.5 -> cara frontal (+Z) tras rotar el cilindro Math.PI
+    const centerY = h / 2;
 
-  // Texto vertical leyendo de abajo hacia arriba (-90 grados) dentro de la columna
-  const label = service.title + (service.links.length === 1 ? ' ↗' : '');
-  ctx.save();
-  ctx.translate(centerX + 8, centerY);
-  ctx.rotate(-Math.PI / 2);
+    // Franja vertical sutil de acento institucional en la cara frontal
+    ctx.save();
+    ctx.fillStyle = colorHex;
+    ctx.globalAlpha = 0.14;
+    ctx.fillRect(centerX - 72, h * 0.08, 8, h * 0.84);
+    ctx.restore();
 
-  let fontSize = 58;
-  const maxTextLength = h * 0.82;
-  ctx.font = `700 ${fontSize}px Inter, system-ui, -apple-system, sans-serif`;
-  while (ctx.measureText(label).width > maxTextLength && fontSize > 26) {
-    fontSize -= 2;
-    ctx.font = `700 ${fontSize}px Inter, system-ui, -apple-system, sans-serif`;
+    // Texto vertical futurista y en negritas leyendo de abajo hacia arriba (-90 grados)
+    const label = COLUMN_TEXT_BY_ID[service.id] ?? service.title.toUpperCase();
+    ctx.save();
+    ctx.translate(centerX + 8, centerY);
+    ctx.rotate(-Math.PI / 2);
+
+    let fontSize = 66;
+    const maxTextLength = h * 0.82;
+    const fontStack = `'Orbitron', 'Rajdhani', 'Segoe UI', system-ui, sans-serif`;
+    ctx.font = `800 ${fontSize}px ${fontStack}`;
+    while (ctx.measureText(label).width > maxTextLength && fontSize > 28) {
+      fontSize -= 2;
+      ctx.font = `800 ${fontSize}px ${fontStack}`;
+    }
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    // Pequeña sombra del texto para dar profundidad y nitidez
+    ctx.shadowColor = 'rgba(0, 20, 90, 0.36)';
+    ctx.shadowBlur = 7;
+    ctx.shadowOffsetX = 3;
+    ctx.shadowOffsetY = 3;
+
+    // Azul fuerte futurista
+    const textGrad = ctx.createLinearGradient(-maxTextLength / 2, -fontSize / 2, maxTextLength / 2, fontSize / 2);
+    textGrad.addColorStop(0, '#04277d');
+    textGrad.addColorStop(0.5, '#0a48d8');
+    textGrad.addColorStop(1, '#062f9e');
+    ctx.fillStyle = textGrad;
+    ctx.fillText(label, 0, 0);
+
+    ctx.restore();
+    tex.needsUpdate = true;
   }
 
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#1a2233';
-  ctx.fillText(label, 0, 0);
+  renderText();
+  return { tex, renderText };
+}
 
-  // Pequeño punto de color al inicio inferior del texto
-  const halfLen = ctx.measureText(label).width / 2;
-  ctx.fillStyle = colorHex;
+/**
+ * Crea una textura de cuadrícula blanca minimalista con líneas delgadas oscuras
+ * para simular profundidad en perspectiva (cuadros más grandes al frente y más chicos al fondo).
+ */
+function createGridFloorTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+
+  // Fondo blanco limpio
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(0, 0, size, size);
+
+  // Líneas horizontales más abundantes en profundidad con grosor compensado
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 9;
   ctx.beginPath();
-  ctx.arc(-halfLen - 22, 0, 7, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(size, 0);
+  ctx.moveTo(0, size);
+  ctx.lineTo(size, size);
+  ctx.stroke();
 
-  ctx.restore();
+  // Líneas verticales en perspectiva
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(0, size);
+  ctx.moveTo(size, 0);
+  ctx.lineTo(size, size);
+  ctx.stroke();
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(36, 52);
   tex.anisotropy = maxAnisotropy;
   tex.needsUpdate = true;
   return tex;
@@ -129,14 +190,13 @@ function createSolarSystemBackdrop(maxAnisotropy: number) {
 
   const cx = w * 0.5;
   const cy = h * 0.48;
-  const tilt = 0.36; // Perspectiva elíptica de las órbitas
+  const tilt = 0.36;
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = maxAnisotropy;
 
   function draw(elapsed: number) {
-    // 1. Fondo espacial profundo
     const bg = ctx.createLinearGradient(0, 0, 0, h);
     bg.addColorStop(0, '#030612');
     bg.addColorStop(0.55, '#070e24');
@@ -144,7 +204,6 @@ function createSolarSystemBackdrop(maxAnisotropy: number) {
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
 
-    // 2. Nebulosas sutiles
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     const neb1 = ctx.createRadialGradient(w * 0.22, h * 0.32, 10, w * 0.22, h * 0.32, 340);
@@ -162,7 +221,6 @@ function createSolarSystemBackdrop(maxAnisotropy: number) {
     ctx.fillRect(0, 0, w, h);
     ctx.restore();
 
-    // 3. Estrellas centelleantes
     for (const st of stars) {
       const alpha = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(elapsed * st.speed + st.phase));
       ctx.globalAlpha = alpha;
@@ -173,7 +231,6 @@ function createSolarSystemBackdrop(maxAnisotropy: number) {
     }
     ctx.globalAlpha = 1;
 
-    // 4. Cometa ocasional
     const cometCycle = (elapsed * 0.12) % 1;
     if (cometCycle < 0.35) {
       const p = cometCycle / 0.35;
@@ -194,7 +251,6 @@ function createSolarSystemBackdrop(maxAnisotropy: number) {
       ctx.fill();
     }
 
-    // 5. Anillos orbitales elípticos
     for (const pl of planets) {
       ctx.strokeStyle = 'rgba(155, 195, 255, 0.16)';
       ctx.lineWidth = 1.1;
@@ -203,7 +259,6 @@ function createSolarSystemBackdrop(maxAnisotropy: number) {
       ctx.stroke();
     }
 
-    // 6. Cinturón de asteroides entre Marte y Júpiter
     ctx.fillStyle = 'rgba(190, 200, 220, 0.45)';
     for (const ast of asteroids) {
       const a = ast.angle + elapsed * ast.speed;
@@ -212,11 +267,9 @@ function createSolarSystemBackdrop(maxAnisotropy: number) {
       ctx.fillRect(ax, ay, ast.size, ast.size);
     }
 
-    // 7. Construir lista ordenada por profundidad Y (para pasar detrás/delante del Sol)
     type DrawBody = { y: number; render: () => void };
     const bodies: DrawBody[] = [];
 
-    // Sol central
     bodies.push({
       y: cy,
       render: () => {
@@ -249,14 +302,12 @@ function createSolarSystemBackdrop(maxAnisotropy: number) {
       const ang = pl.angle + elapsed * pl.speed;
       const px = cx + Math.cos(ang) * pl.rx;
       const py = cy + Math.sin(ang) * pl.rx * tilt;
-      // Escala sutil de perspectiva (más grande cuando pasa al frente)
       const depthScale = 0.88 + 0.24 * ((Math.sin(ang) + 1) * 0.5);
       const pr = pl.r * depthScale;
 
       bodies.push({
         y: py,
         render: () => {
-          // Anillo trasero de Saturno
           if (pl.saturn) {
             ctx.save();
             ctx.translate(px, py);
@@ -269,7 +320,6 @@ function createSolarSystemBackdrop(maxAnisotropy: number) {
             ctx.restore();
           }
 
-          // Cuerpo del planeta con sombreado direccional hacia el Sol
           const dirX = cx - px;
           const dirY = cy - py;
           const len = Math.hypot(dirX, dirY) || 1;
@@ -284,7 +334,6 @@ function createSolarSystemBackdrop(maxAnisotropy: number) {
           ctx.arc(px, py, pr, 0, Math.PI * 2);
           ctx.fill();
 
-          // Detalles de bandas para Júpiter o nubes para Tierra
           if (pl.jupiter) {
             ctx.save();
             ctx.beginPath();
@@ -305,7 +354,6 @@ function createSolarSystemBackdrop(maxAnisotropy: number) {
             ctx.fill();
             ctx.restore();
 
-            // Luna orbitando la Tierra
             const mAng = elapsed * 2.2;
             const mx = px + Math.cos(mAng) * (pr + 7);
             const my = py + Math.sin(mAng) * (pr + 7) * 0.45;
@@ -315,7 +363,6 @@ function createSolarSystemBackdrop(maxAnisotropy: number) {
             ctx.fill();
           }
 
-          // Anillo delantero de Saturno
           if (pl.saturn) {
             ctx.save();
             ctx.translate(px, py);
@@ -383,6 +430,8 @@ export function ThreeCanvas({ selectedId, onSelect }: Props) {
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     const sc = new THREE.Scene();
+    sc.fog = new THREE.Fog(0xf8fafc, 22, 48);
+
     const cam = new THREE.PerspectiveCamera(40, 1, 0.1, 60);
     sc.add(new THREE.HemisphereLight(0xffffff, 0x8892a6, 2.8));
     const key = new THREE.DirectionalLight(0xffffff, 4);
@@ -399,7 +448,7 @@ export function ThreeCanvas({ selectedId, onSelect }: Props) {
 
     const disc = new THREE.Mesh(
       new THREE.CylinderGeometry(6.1, 6.1, 0.12, 96),
-      new THREE.MeshStandardMaterial({ color: 0xe9ecf2, roughness: 0.9 })
+      new THREE.MeshStandardMaterial({ color: 0xe9ecf2, roughness: 0.9, fog: false })
     );
     disc.position.y = -0.06;
     disc.receiveShadow = !isSoftwareGl;
@@ -407,7 +456,7 @@ export function ThreeCanvas({ selectedId, onSelect }: Props) {
 
     const rim = new THREE.Mesh(
       new THREE.TorusGeometry(6.1, 0.04, 8, 144),
-      new THREE.MeshBasicMaterial({ color: 0x7b1034 })
+      new THREE.MeshBasicMaterial({ color: 0x7b1034, fog: false })
     );
     rim.rotation.x = -Math.PI / 2;
     rim.position.y = 0.01;
@@ -426,7 +475,8 @@ export function ThreeCanvas({ selectedId, onSelect }: Props) {
         transparent: true,
         blending: THREE.MultiplyBlending,
         premultipliedAlpha: true,
-        depthWrite: false
+        depthWrite: false,
+        fog: false
       })
     );
     crest.rotation.x = -Math.PI / 2;
@@ -434,20 +484,32 @@ export function ThreeCanvas({ selectedId, onSelect }: Props) {
     crest.renderOrder = 1;
     sc.add(crest);
 
-    // Piso gris del cuarto
+    // Piso blanco en cuadrícula de perspectiva (MeshBasicMaterial evita que la luz queme las líneas)
+    const gridFloorTex = createGridFloorTexture(maxAniso);
     const roomFloor = new THREE.Mesh(
       new THREE.PlaneGeometry(60, 40),
-      new THREE.MeshStandardMaterial({ color: 0x9aa1ae, roughness: 1 })
+      new THREE.MeshBasicMaterial({
+        map: gridFloorTex
+      })
     );
     roomFloor.rotation.x = -Math.PI / 2;
     roomFloor.position.set(0, -0.13, 5);
-    roomFloor.receiveShadow = !isSoftwareGl;
     sc.add(roomFloor);
 
-    // Pared de fondo espacial + mural animado del Sistema Solar
+    // Plano receptor de sombra suave encima de la cuadrícula
+    const floorShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(60, 40),
+      new THREE.ShadowMaterial({ opacity: 0.14 })
+    );
+    floorShadow.rotation.x = -Math.PI / 2;
+    floorShadow.position.set(0, -0.125, 5);
+    floorShadow.receiveShadow = !isSoftwareGl;
+    sc.add(floorShadow);
+
+    // Pared de fondo espacial + mural animado del Sistema Solar (sin niebla para mantener el cosmos vívido)
     const wall = new THREE.Mesh(
       new THREE.PlaneGeometry(60, 18),
-      new THREE.MeshBasicMaterial({ color: 0x050918 })
+      new THREE.MeshBasicMaterial({ color: 0x050918, fog: false })
     );
     wall.position.set(0, 8.87, WALL_Z);
     sc.add(wall);
@@ -455,12 +517,13 @@ export function ThreeCanvas({ selectedId, onSelect }: Props) {
     const solar = createSolarSystemBackdrop(maxAniso);
     const spaceScreen = new THREE.Mesh(
       new THREE.PlaneGeometry(24, 10.33),
-      new THREE.MeshBasicMaterial({ map: solar.tex })
+      new THREE.MeshBasicMaterial({ map: solar.tex, fog: false })
     );
     spaceScreen.position.set(0, 4.95, WALL_Z + 0.03);
     sc.add(spaceScreen);
 
     const columnTextures: THREE.CanvasTexture[] = [];
+    const columnRenderers: (() => void)[] = [];
     const towers: Tower[] = [];
     const pick: THREE.Mesh[] = [];
     SERVICES.forEach((s) => {
@@ -468,23 +531,25 @@ export function ThreeCanvas({ selectedId, onSelect }: Props) {
       g.position.set(s.x, 0, s.z ?? TZ);
       const base = new THREE.Mesh(
         new THREE.CylinderGeometry(1.15, 1.2, 0.3, 48),
-        new THREE.MeshStandardMaterial({ color: BASE_COLOR, roughness: 0.55, metalness: 0.1 })
+        new THREE.MeshStandardMaterial({ color: BASE_COLOR, roughness: 0.55, metalness: 0.1, fog: false })
       );
       base.position.y = 0.15;
 
-      const labelTex = createColumnLabelTexture(s, maxAniso);
+      const colH = s.height * 0.84;
+      const { tex: labelTex, renderText } = createColumnLabelTexture(s, colH, maxAniso);
       columnTextures.push(labelTex);
+      columnRenderers.push(renderText);
       const body = new THREE.Mesh(
-        new THREE.CylinderGeometry(COLUMN_RADIUS, COLUMN_RADIUS, s.height, 40),
+        new THREE.CylinderGeometry(COLUMN_RADIUS, COLUMN_RADIUS, colH, 40),
         new THREE.MeshStandardMaterial({
           map: labelTex,
           color: 0xffffff,
           roughness: 0.42,
-          metalness: 0.04
+          metalness: 0.04,
+          fog: false
         })
       );
-      body.position.y = 0.3 + s.height / 2;
-      // Rota el cilindro Pi radianes para centrar u = 0.5 hacia la cámara (+Z)
+      body.position.y = 0.3 + colH / 2;
       body.rotation.y = Math.PI;
 
       const cap = new THREE.Mesh(
@@ -494,16 +559,18 @@ export function ThreeCanvas({ selectedId, onSelect }: Props) {
           roughness: 0.4,
           metalness: 0.2,
           emissive: s.color,
-          emissiveIntensity: 0
+          emissiveIntensity: 0,
+          fog: false
         })
       );
-      cap.position.y = 0.3 + s.height + 0.17;
+      cap.position.y = 0.3 + colH + 0.17;
       const ring = new THREE.Mesh(
         new THREE.TorusGeometry(0.95, 0.025, 16, 80),
-        new THREE.MeshBasicMaterial({ color: s.color })
+        new THREE.MeshBasicMaterial({ color: s.color, fog: false })
       );
       ring.rotation.x = Math.PI / 2;
-      ring.position.y = 0.3 + s.height + 0.75;
+      // Óvalo y columna más abajo para dejar lucir el muro espacial
+      ring.position.y = 0.3 + colH + 0.41;
       [base, body, cap].forEach((m) => {
         m.castShadow = !isSoftwareGl;
         m.receiveShadow = !isSoftwareGl;
@@ -513,6 +580,12 @@ export function ThreeCanvas({ selectedId, onSelect }: Props) {
       g.add(base, body, cap, ring);
       sc.add(g);
       towers.push({ s, cap, ring, e: 0 });
+    });
+
+    // Re-renderizar el texto de las columnas cuando la fuente futurista termine de cargar
+    let alive = true;
+    document.fonts?.ready.then(() => {
+      if (alive) columnRenderers.forEach((fn) => fn());
     });
 
     const ray = new THREE.Raycaster();
@@ -606,6 +679,7 @@ export function ThreeCanvas({ selectedId, onSelect }: Props) {
     tick();
 
     return () => {
+      alive = false;
       cancelAnimationFrame(frameId);
       clearTimeout(frameId);
       ro.disconnect();
@@ -619,6 +693,7 @@ export function ThreeCanvas({ selectedId, onSelect }: Props) {
         }
       });
       columnTextures.forEach((tx) => tx.dispose());
+      gridFloorTex.dispose();
       solar.tex.dispose();
       crestTex.dispose();
       renderer.dispose();
@@ -634,6 +709,7 @@ export function ThreeCanvas({ selectedId, onSelect }: Props) {
           const next = !soundOn;
           towerSound.enabled = next;
           setSoundOn(next);
+          if (next) towerSound.ping();
         }}
       >
         {soundOn ? 'Sonido: activado' : 'Sonido: silenciado'}
